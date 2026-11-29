@@ -18,60 +18,60 @@ class _TestClock implements AppClock {
 }
 
 void main() {
-  testWidgets('Wallet form keeps outlined fields separated at large text scale', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(320, 800);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    final db = AppDatabase(NativeDatabase.memory());
-    addTearDown(db.close);
+  testWidgets(
+    'Wallet form keeps outlined fields separated at large text scale',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          databaseProvider.overrideWithValue(db),
-          appClockProvider.overrideWithValue(_TestClock()),
-        ],
-        child: MaterialApp(
-          theme: ThemeData(
-            inputDecorationTheme: const InputDecorationTheme(
-              border: OutlineInputBorder(),
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+            appClockProvider.overrideWithValue(_TestClock()),
+          ],
+          child: MaterialApp(
+            theme: ThemeData(
+              inputDecorationTheme: const InputDecorationTheme(
+                border: OutlineInputBorder(),
+              ),
             ),
-          ),
-          builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(
-              textScaler: const TextScaler.linear(2),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: const TextScaler.linear(2)),
+              child: child!,
             ),
-            child: child!,
-          ),
-          home: Scaffold(
-            body: SingleChildScrollView(
-              child: FinanceView(asOfDate: LocalDate(2026, 11, 26)),
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: FinanceView(asOfDate: LocalDate(2026, 11, 26)),
+              ),
             ),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Add wallet'));
-    await tester.tap(find.text('Add wallet'));
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Add wallet'));
+      await tester.tap(find.text('Add wallet'));
+      await tester.pumpAndSettle();
 
-    final name = find.widgetWithText(TextField, 'Wallet name');
-    final opening = find.widgetWithText(
-      TextField,
-      'Opening balance (integer IDR)',
-    );
-    await tester.enterText(name, 'Cash');
-    await tester.ensureVisible(opening);
-    await tester.tap(opening);
-    await tester.pumpAndSettle();
+      final name = find.widgetWithText(TextField, 'Wallet name');
+      final opening = find.widgetWithText(
+        TextField,
+        'Opening balance (integer IDR)',
+      );
+      await tester.enterText(name, 'Cash');
+      await tester.ensureVisible(opening);
+      await tester.tap(opening);
+      await tester.pumpAndSettle();
 
-    expect(tester.getTopLeft(opening).dy - tester.getBottomLeft(name).dy, 16);
-    expect(tester.takeException(), isNull);
-  });
+      expect(tester.getTopLeft(opening).dy - tester.getBottomLeft(name).dy, 16);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets(
     'FinanceView creates wallets, categories, transactions, transfers, budgets and reflects audited edits',
@@ -223,5 +223,51 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Finance (IDR)'), findsOneWidget);
     expect(find.byKey(const Key('finance-summary-card')), findsOneWidget);
+  });
+
+  testWidgets('shows explicit zero without creating a transaction', (
+    tester,
+  ) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    final clock = _TestClock();
+    await FinanceService(db, clock).createWallet(
+      id: 'test-wallet',
+      auditId: 'test-audit',
+      name: 'Test Wallet',
+      openingBalanceIdr: 42,
+      openingDate: LocalDate(2026, 11, 1),
+    );
+    await db.customStatement(
+      "INSERT INTO legacy_zero_money_observations VALUES ('zero', 'test-wallet', 'expense', '2026-11-20', 1)",
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          appClockProvider.overrideWithValue(clock),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: FinanceView(asOfDate: LocalDate(2026, 11, 26)),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Total recorded wallet balance: Rp 42'), findsOneWidget);
+    expect(find.text('No income or expense transactions yet.'), findsOneWidget);
+    expect(
+      find.text('No expense: Rp 0 • 2026-11-20 • Test Wallet'),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        'All dates. These notes are not transactions and are not included in exports.',
+      ),
+      findsOneWidget,
+    );
   });
 }

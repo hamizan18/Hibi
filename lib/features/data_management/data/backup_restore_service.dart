@@ -78,14 +78,16 @@ class BackupRestoreService {
   static const int minPassphraseLength = 8;
   static const int kdfIterations = 100000;
 
-  /// Canonical ordered list of user tables exported in schema v17 backups.
+  /// Canonical ordered list of user tables exported in schema v19 backups.
   static const List<String> backupTables = [
     'app_settings',
     'habits',
+    'legacy_habit_import_receipts',
     'habit_versions',
     'habit_counter_targets',
     'habit_version_audit',
     'habit_occurrences',
+    'habit_counter_zero_observations',
     'habit_counter_events',
     'habit_counter_event_audit',
     'habit_counter_resolutions',
@@ -109,6 +111,8 @@ class BackupRestoreService {
     'habit_lifecycle_events',
     'habit_lifecycle_start_pauses',
     'finance_wallets',
+    'legacy_wallet_import_receipts',
+    'legacy_zero_money_observations',
     'finance_categories',
     'finance_transactions',
     'finance_transfers',
@@ -374,6 +378,16 @@ class BackupRestoreService {
       _db.transaction(() async {
         final tablesMap = <String, List<Map<String, Object?>>>{};
         for (final table in backupTables) {
+          if (_db.schemaVersion < 18 &&
+              table == 'legacy_zero_money_observations') {
+            continue;
+          }
+          if (_db.schemaVersion < 19 &&
+              (table == 'habit_counter_zero_observations' ||
+                  table == 'legacy_habit_import_receipts' ||
+                  table == 'legacy_wallet_import_receipts')) {
+            continue;
+          }
           final rows = await _db.customSelect('SELECT * FROM "$table"').get();
           final list = <Map<String, Object?>>[];
           for (final row in rows) {
@@ -539,6 +553,62 @@ class BackupRestoreService {
           else
             throw FormatException('Invalid row object in table ${entry.key}'),
       ];
+    }
+
+    if (innerSchema >= 19 &&
+        (!parsedTables.containsKey('legacy_habit_import_receipts') ||
+            !parsedTables.containsKey('legacy_wallet_import_receipts'))) {
+      throw const FormatException('Missing legacy import receipt tables');
+    }
+    if (innerSchema < 19 &&
+        (parsedTables.containsKey('habit_counter_zero_observations') ||
+            parsedTables.containsKey('legacy_habit_import_receipts') ||
+            parsedTables.containsKey('legacy_wallet_import_receipts'))) {
+      throw const FormatException(
+        'Legacy import provenance requires schema v19',
+      );
+    }
+    if (innerSchema >= 19) {
+      final rows = parsedTables['habit_counter_zero_observations'];
+      if (rows == null) {
+        throw const FormatException('Missing counter zero observation table');
+      }
+      for (final row in rows) {
+        if (row['is_imported_date_only'] is! int ||
+            row['is_imported_date_only'] != 1 ||
+            row['recorded_at_utc_us'] is! int) {
+          throw const FormatException(
+            'Invalid counter zero observation provenance',
+          );
+        }
+      }
+    }
+
+    if (innerSchema >= 18) {
+      if (!parsedTables.containsKey('legacy_zero_money_observations')) {
+        throw const FormatException('Missing zero-money observation table');
+      }
+      for (final table in const [
+        'habit_counter_events',
+        'habit_counter_event_audit',
+        'habit_counter_resolutions',
+        'habit_counter_recoveries',
+        'habit_checklist_item_logs',
+        'habit_checklist_item_recoveries',
+        'habit_avoidance_incidents',
+        'habit_avoidance_resolutions',
+      ]) {
+        final rows = parsedTables[table];
+        if (rows == null) {
+          throw FormatException('Missing provenance table "$table"');
+        }
+        for (final row in rows) {
+          final marker = row['is_imported_date_only'];
+          if (marker is! int || (marker != 0 && marker != 1)) {
+            throw FormatException('Missing or invalid provenance in "$table"');
+          }
+        }
+      }
     }
 
     return _DecodedBackupPayload(

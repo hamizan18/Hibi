@@ -216,10 +216,23 @@ void main() {
         quantity: 1,
       );
       await GamificationService(db, clock).reconcileAll();
+      await expectLater(
+        PrivacyDeletionService(db, clock).permanentlyDeleteHabit(
+          habitId: 'h_secret',
+          confirmationPhrase: 'GAS',
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        await db
+            .customSelect("SELECT id FROM habits WHERE id = 'h_secret'")
+            .get(),
+        hasLength(1),
+      );
 
       await PrivacyDeletionService(db, clock).permanentlyDeleteHabit(
         habitId: 'h_secret',
-        confirmationPhrase: PrivacyDeletionService.confirmDeleteHabitPhrase,
+        confirmationPhrase: 'GAS DELETE',
       );
 
       final remainingHabits = await db

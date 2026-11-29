@@ -133,7 +133,7 @@ void main() {
       "INSERT INTO habit_occurrences VALUES ('o', 'h', 'v', '2026-11-26', 5, 'pages')",
     );
     await db.customStatement(
-      "INSERT INTO habit_counter_events VALUES ('e', 'o', 3, 1)",
+      "INSERT INTO habit_counter_events (id, occurrence_id, quantity, occurred_at_utc_us) VALUES ('e', 'o', 3, 1)",
     );
     final unknown = await CounterDayReader(db)
         .read(habitId: 'h', date: LocalDate(2026, 11, 26));
@@ -159,7 +159,7 @@ void main() {
       "INSERT INTO habit_occurrences VALUES ('o2', 'h2', 'v2', '2026-11-26', 5, 'pages')",
     );
     await db.customStatement(
-      "INSERT INTO habit_counter_events VALUES ('e2', 'o2', 3, 1)",
+      "INSERT INTO habit_counter_events (id, occurrence_id, quantity, occurred_at_utc_us) VALUES ('e2', 'o2', 3, 1)",
     );
     final paused = await CounterDayReader(db)
         .read(habitId: 'h2', date: LocalDate(2026, 11, 26));

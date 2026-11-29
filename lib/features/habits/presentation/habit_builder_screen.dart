@@ -614,7 +614,12 @@ class _HabitBuilderScreenState extends ConsumerState<HabitBuilderScreen> {
                           label: 'Category',
                           explanation: 'Group similar habits, or type your own category.',
                           controller: _category,
-                          suggestions: const ['Personal', 'Health', 'Fitness', 'Learning'],
+                          suggestions: const [
+                            'Personal',
+                            'Health',
+                            'Fitness',
+                            'Learning',
+                          ],
                           validator: _required,
                         ),
                         _field('Description', _description),
@@ -744,7 +749,12 @@ class _HabitBuilderScreenState extends ConsumerState<HabitBuilderScreen> {
                             label: 'Unit',
                             explanation: 'What are you counting or measuring? Choose one or type your own.',
                             controller: _unit,
-                            suggestions: const ['times', 'reps', 'minutes', 'pages'],
+                            suggestions: const [
+                              'times',
+                              'reps',
+                              'minutes',
+                              'pages',
+                            ],
                             validator: (v) => _required(v) == null
                                 ? null
                                 : 'Enter a valid value',

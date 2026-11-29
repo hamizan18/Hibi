@@ -61,7 +61,7 @@ void main() {
         expect(day.resolution!.target, 5);
         expect(day.resolution!.progress, 2);
         expect(day.resolution!.reason, 'Reason');
-        expect(day.resolution!.occurredAtUtc, FixedClock().now().toUtc());
+        expect(day.resolution!.recordedAtUtc, FixedClock().now().toUtc());
         await expectLater(
           writer.resolve(id: 'r2', occurrenceId: 'o', state: state),
           throwsA(isA<Exception>()),

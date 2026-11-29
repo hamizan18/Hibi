@@ -9,7 +9,7 @@ import '../services/app_clock.dart';
 class PrivacyDeletionService {
   const PrivacyDeletionService(this._db, this._clock);
 
-  static const String confirmDeleteHabitPhrase = 'PERMANENTLY DELETE HABIT';
+  static const String confirmDeleteHabitPhrase = 'GAS DELETE';
   static const String confirmDeletePrivateJournalPhrase =
       'PERMANENTLY DELETE PRIVATE JOURNALS';
   static const String confirmWipeAllPhrase = 'ERASE ALL LOCAL DATA';
@@ -184,6 +184,15 @@ class PrivacyDeletionService {
         );
 
         // Remove counter records & audits.
+        await _db.customStatement(
+          '''
+          DELETE FROM habit_counter_zero_observations
+          WHERE occurrence_id IN (
+            SELECT id FROM habit_occurrences WHERE habit_id = ?
+          )
+          ''',
+          [cleanId],
+        );
         await _db.customStatement(
           '''
           DELETE FROM habit_counter_recoveries
@@ -369,19 +378,44 @@ class PrivacyDeletionService {
     }
     await _db.transaction(() async {
       await _withTriggersTemporarilySuspended(() async {
-        final tables = await _db
+        final rows = await _db
             .customSelect(
               "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'",
             )
             .get();
-        await _db.customStatement('PRAGMA foreign_keys = OFF');
-        try {
-          for (final row in tables) {
-            final name = row.read<String>('name');
-            await _db.customStatement('DELETE FROM "$name"');
+        final names = rows.map((row) => row.read<String>('name')).toSet();
+        final parents = <String, Set<String>>{};
+        for (final name in names) {
+          final quoted = name.replaceAll('"', '""');
+          final references = await _db
+              .customSelect('PRAGMA foreign_key_list("$quoted")')
+              .get();
+          parents[name] = references
+              .map((row) => row.read<String>('table'))
+              .toSet();
+        }
+
+        // Foreign keys cannot be disabled inside a transaction. Delete child
+        // tables before their parents, and refuse cyclic schemas rather than
+        // risking a partial wipe or weakening referential integrity.
+        final remaining = names.toSet();
+        final order = <String>[];
+        while (remaining.isNotEmpty) {
+          final leaves = remaining.where((name) {
+            if (parents[name]!.contains(name)) return false;
+            return !remaining.any(
+              (other) => other != name && parents[other]!.contains(name),
+            );
+          }).toList()..sort();
+          if (leaves.isEmpty) {
+            throw StateError('Cannot wipe a cyclic foreign-key schema safely');
           }
-        } finally {
-          await _db.customStatement('PRAGMA foreign_keys = ON');
+          order.addAll(leaves);
+          remaining.removeAll(leaves);
+        }
+        for (final name in order) {
+          final quoted = name.replaceAll('"', '""');
+          await _db.customStatement('DELETE FROM "$quoted"');
         }
       });
     });

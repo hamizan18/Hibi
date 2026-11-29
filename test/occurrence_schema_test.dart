@@ -29,7 +29,7 @@ void main() {
       "INSERT INTO habit_occurrences VALUES ('o1', 'h1', 'v1', '2026-11-26', 5, 'pages')",
     );
     await db.customStatement(
-      "INSERT INTO habit_counter_events VALUES ('e1', 'o1', 2, 100), ('e2', 'o1', 3, 101)",
+      "INSERT INTO habit_counter_events (id, occurrence_id, quantity, occurred_at_utc_us) VALUES ('e1', 'o1', 2, 100), ('e2', 'o1', 3, 101)",
     );
     final progress = await db
         .customSelect(
@@ -46,10 +46,10 @@ void main() {
       "INSERT INTO habit_occurrences VALUES ('invalid-date', 'h1', 'v1', '2026-11-31', 5, 'pages')",
       "INSERT INTO habit_occurrences VALUES ('target', 'h1', 'v1', '2026-11-27', 20, 'pages')",
       "INSERT INTO habit_occurrences VALUES ('unit', 'h1', 'v1', '2026-11-27', 5, 'reps')",
-      "INSERT INTO habit_counter_events VALUES ('orphan', 'missing', 1, 1)",
-      "INSERT INTO habit_counter_events VALUES ('bad', 'o1', 0, 1)",
-      "INSERT INTO habit_counter_events VALUES ('fraction', 'o1', 1.5, 1)",
-      "INSERT INTO habit_counter_events VALUES ('e1', 'o1', 1, 1)",
+      "INSERT INTO habit_counter_events (id, occurrence_id, quantity, occurred_at_utc_us) VALUES ('orphan', 'missing', 1, 1)",
+      "INSERT INTO habit_counter_events (id, occurrence_id, quantity, occurred_at_utc_us) VALUES ('bad', 'o1', 0, 1)",
+      "INSERT INTO habit_counter_events (id, occurrence_id, quantity, occurred_at_utc_us) VALUES ('fraction', 'o1', 1.5, 1)",
+      "INSERT INTO habit_counter_events (id, occurrence_id, quantity, occurred_at_utc_us) VALUES ('e1', 'o1', 1, 1)",
       "UPDATE habit_occurrences SET local_date = '2026-11-27' WHERE id = 'o1'",
       "UPDATE habit_versions SET effective_end = '2026-11-26' WHERE id = 'v1'",
       "UPDATE habit_versions SET name = 'Changed' WHERE id = 'v1'",
@@ -135,13 +135,13 @@ void main() {
     expect(
       (await migrated.customSelect('PRAGMA user_version').getSingle())
           .read<int>('user_version'),
-      17,
+      19,
     );
     await migrated.customStatement(
       "INSERT INTO habit_occurrences VALUES ('o', 'h', 'v', '2026-11-26', 5, 'pages')",
     );
     await migrated.customStatement(
-      "INSERT INTO habit_counter_events VALUES ('e', 'o', 2, 1)",
+      "INSERT INTO habit_counter_events (id, occurrence_id, quantity, occurred_at_utc_us) VALUES ('e', 'o', 2, 1)",
     );
     await migrated.close();
     final reopened = AppDatabase(NativeDatabase(file));

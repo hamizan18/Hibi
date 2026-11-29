@@ -475,6 +475,33 @@ class _FinanceViewState extends ConsumerState<FinanceView> {
               walletNames,
               categoryNames,
             ),
+            if (data.zeroMoneyObservations.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Zero-amount notes',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'All dates. These notes are not transactions and are not included in exports.',
+                      ),
+                      for (final observation in data.zeroMoneyObservations)
+                        Text(
+                          'No ${observation.kind.name}: Rp 0 • '
+                          '${_formatDate(observation.date)} • '
+                          '${walletNames[observation.walletId] ?? 'Unknown wallet'}',
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 16),
             _buildTransfersCard(
               context,

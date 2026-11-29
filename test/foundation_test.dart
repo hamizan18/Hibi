@@ -1,4 +1,5 @@
 import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hibi/app/app.dart';
@@ -80,6 +81,15 @@ void main() {
     await tester.tap(find.text('Create habit'));
     await tester.pumpAndSettle();
     expect(find.text('Habit Builder'), findsOneWidget);
+    final name = find.widgetWithText(TextFormField, 'Name');
+    await tester.ensureVisible(name);
+    await tester.tap(name);
+    await tester.pump();
+    expect(tester.testTextInput.isVisible, isTrue);
+    final heading = find.text('Habit Builder');
+    await tester.tap(heading);
+    await tester.pump();
+    expect(tester.testTextInput.isVisible, isFalse);
     await tester.pageBack();
     await tester.pumpAndSettle();
     await tester.tap(find.text('More'));

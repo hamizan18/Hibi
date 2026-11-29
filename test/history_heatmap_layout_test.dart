@@ -36,6 +36,32 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    final fields =
+        [
+              'Filter category',
+              'Filter tracking type',
+              'Filter habit',
+              'Streak mode',
+            ]
+            .map(
+              (label) => find.byWidgetPredicate(
+                (widget) =>
+                    widget is InputDecorator &&
+                    widget.decoration.labelText == label,
+              ),
+            )
+            .toList();
+    for (final field in fields) {
+      expect(field, findsOneWidget);
+    }
+    for (var i = 1; i < fields.length; i++) {
+      expect(
+        tester.getTopLeft(fields[i]).dy -
+            tester.getBottomLeft(fields[i - 1]).dy,
+        greaterThanOrEqualTo(16),
+      );
+    }
+
     final cell = find.byKey(const Key('heatmap-cell-2026-11-20'));
     await tester.ensureVisible(cell);
     await tester.pumpAndSettle();

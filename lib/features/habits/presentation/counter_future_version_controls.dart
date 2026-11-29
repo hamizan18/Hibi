@@ -422,6 +422,7 @@ class _CounterFutureVersionControlsState
             ),
           ),
           if (_expanded && canSchedule) ...[
+            const SizedBox(height: 8),
             TextField(
               controller: _name,
               enabled: !_busy,
@@ -429,6 +430,7 @@ class _CounterFutureVersionControlsState
                 labelText: 'Future version name',
               ),
             ),
+            const SizedBox(height: 16),
             TextField(
               controller: _targetCount,
               enabled: !_busy,
@@ -437,6 +439,7 @@ class _CounterFutureVersionControlsState
                 labelText: 'Future target count',
               ),
             ),
+            const SizedBox(height: 16),
             TextField(
               controller: _unit,
               enabled: !_busy,
@@ -444,6 +447,7 @@ class _CounterFutureVersionControlsState
                 labelText: 'Future target unit',
               ),
             ),
+            const SizedBox(height: 16),
             DropdownButtonFormField<_FutureScheduleKind>(
               initialValue: _scheduleKind,
               decoration: const InputDecoration(labelText: 'Future schedule'),
@@ -473,6 +477,9 @@ class _CounterFutureVersionControlsState
                   ? null
                   : (v) => setState(() => _scheduleKind = v!),
             ),
+            if (_scheduleKind == _FutureScheduleKind.interval ||
+                _scheduleKind == _FutureScheduleKind.monthly)
+              const SizedBox(height: 16),
             if (_scheduleKind == _FutureScheduleKind.weekdays)
               Wrap(
                 spacing: 6,

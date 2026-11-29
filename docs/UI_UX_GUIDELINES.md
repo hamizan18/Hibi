@@ -11,3 +11,7 @@ The History calendar uses responsive, selectable date tiles with readable scores
 The habit builder groups existing options into labeled sections with short explanations and responsive fields. Tab changes use immediate route transitions; local data is still loaded asynchronously and may show a brief textual loading state. Do not replace unknown data with fabricated values or hide database errors.
 
 In Habit Builder, separate fields sufficiently for floating labels, keep the create action inside system safe areas, and change preference values only from their switches (not by tapping the adjacent label). Switches retain accessible labels.
+
+Today presents a progress bar for the current day's weighted score and flame-marked per-habit scheduled streaks using recorded data; no-data and unavailable scores remain distinct from zero. Private and unclassified versions remain hidden unless explicitly revealed, including historical streak boundaries. Group advanced habit controls and keep their actions accessible.
+
+Habit Builder offers editable category and unit suggestions; neither limits the user's own values. Consecutive outlined fields must leave room for floating labels. Dismiss a focused text field when tapping outside its text-field region without consuming the target's action.

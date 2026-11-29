@@ -133,7 +133,7 @@ void main() {
         "INSERT INTO habit_occurrences VALUES ('o', 'h', 'v', '2026-11-26', 5, 'pages')",
       );
       await db.customStatement(
-        "INSERT INTO habit_counter_events VALUES ('e1', 'o', 9223372036854775807, 1), ('e2', 'o', 1, 2)",
+        "INSERT INTO habit_counter_events (id, occurrence_id, quantity, occurred_at_utc_us) VALUES ('e1', 'o', 9223372036854775807, 1), ('e2', 'o', 1, 2)",
       );
       await expectLater(CounterProgressReader(db).find('o'), throwsRangeError);
     },

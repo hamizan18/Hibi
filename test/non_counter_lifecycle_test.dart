@@ -67,7 +67,14 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('List'));
+      await tester.tap(find.text('List'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Habit options'));
       await tester.tap(find.text('Habit options'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Pause, archive or delete'));
+      await tester.tap(find.text('Pause, archive or delete'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Pause'));
       await tester.tap(find.text('Pause'));

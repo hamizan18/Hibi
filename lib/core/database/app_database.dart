@@ -21,7 +21,7 @@ class AppDatabase extends GeneratedDatabase {
   factory AppDatabase.open() => AppDatabase(_openConnection());
 
   @override
-  int get schemaVersion => 17;
+  int get schemaVersion => 19;
 
   // Tables are managed explicitly in the migration until generated Drift
   // tables are needed. Custom queries below do not rely on table notifications.
@@ -53,10 +53,14 @@ class AppDatabase extends GeneratedDatabase {
       await _createGrowthSchema();
       await _createGamificationSchema();
       await _createPrivacyDataSchema();
+      await _createLegacyZeroMoneyObservations();
+      await _addImportedDateOnlyMarkers();
+      await _createLegacyImportReceipts();
+      await _createCounterZeroObservations();
     },
     // Unknown upgrades and downgrades must never silently discard data.
     onUpgrade: (migrator, from, to) async {
-      if (from < 1 || from > 16 || to != 17) {
+      if (from < 1 || from > 18 || to != 19) {
         throw StateError('No database migration from version $from to $to');
       }
       await transaction(() async {
@@ -84,12 +88,81 @@ class AppDatabase extends GeneratedDatabase {
         if (from <= 14) await _createGrowthSchema();
         if (from <= 15) await _createGamificationSchema();
         if (from <= 16) await _createPrivacyDataSchema();
+        if (from <= 17) {
+          await _createLegacyZeroMoneyObservations();
+          await _addImportedDateOnlyMarkers();
+        }
+        await _createLegacyImportReceipts();
+        await _createCounterZeroObservations();
       });
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
     },
   );
+
+  /// Date-only zero observations record import time, not activity time.
+  Future<void> _createCounterZeroObservations() => customStatement('''
+    CREATE TABLE habit_counter_zero_observations (
+      occurrence_id TEXT NOT NULL PRIMARY KEY REFERENCES habit_occurrences(id) ON DELETE RESTRICT,
+      recorded_at_utc_us INTEGER NOT NULL CHECK (typeof(recorded_at_utc_us) = 'integer'),
+      is_imported_date_only INTEGER NOT NULL CHECK (is_imported_date_only = 1 AND typeof(is_imported_date_only) = 'integer')
+    )
+  ''');
+
+  /// Fingerprints contain no source text and are scoped to the entity they
+  /// guard. Cascading deletion removes a private habit's fingerprint as well.
+  Future<void> _createLegacyImportReceipts() async {
+    await customStatement('''
+      CREATE TABLE legacy_habit_import_receipts (
+        fingerprint TEXT NOT NULL PRIMARY KEY
+          CHECK (length(fingerprint) = 64 AND fingerprint NOT GLOB '*[^0-9a-f]*'),
+        habit_id TEXT NOT NULL UNIQUE REFERENCES habits(id) ON DELETE CASCADE
+      )
+    ''');
+    await customStatement('''
+      CREATE TABLE legacy_wallet_import_receipts (
+        fingerprint TEXT NOT NULL PRIMARY KEY
+          CHECK (length(fingerprint) = 64 AND fingerprint NOT GLOB '*[^0-9a-f]*'),
+        wallet_id TEXT NOT NULL UNIQUE REFERENCES finance_wallets(id) ON DELETE CASCADE
+      )
+    ''');
+  }
+
+  /// A date-only report of zero money movement, never a finance transaction.
+  Future<void> _createLegacyZeroMoneyObservations() => customStatement('''
+    CREATE TABLE legacy_zero_money_observations (
+      id TEXT NOT NULL PRIMARY KEY CHECK (length(trim(id)) > 0),
+      wallet_id TEXT NOT NULL REFERENCES finance_wallets(id) ON DELETE RESTRICT,
+      kind TEXT NOT NULL CHECK (kind IN ('income', 'expense')),
+      local_date TEXT NOT NULL CHECK (
+        local_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+        AND substr(local_date, 1, 4) >= '0001'
+        AND date(local_date, '+0 days') IS local_date
+      ),
+      recorded_at_utc_us INTEGER NOT NULL CHECK (typeof(recorded_at_utc_us) = 'integer')
+    )
+  ''');
+
+  /// These timestamps are recording instants for date-only imports, not
+  /// historical activity times. Existing rows retain their native meaning.
+  Future<void> _addImportedDateOnlyMarkers() async {
+    for (final table in [
+      'habit_counter_events',
+      'habit_counter_event_audit',
+      'habit_counter_resolutions',
+      'habit_counter_recoveries',
+      'habit_checklist_item_logs',
+      'habit_checklist_item_recoveries',
+      'habit_avoidance_incidents',
+      'habit_avoidance_resolutions',
+    ]) {
+      await customStatement('''
+        ALTER TABLE $table ADD COLUMN is_imported_date_only INTEGER NOT NULL
+        DEFAULT 0 CHECK (is_imported_date_only IN (0, 1))
+      ''');
+    }
+  }
 
   Future<void> _createHabitSchema() async {
     await customStatement('''

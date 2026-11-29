@@ -338,10 +338,12 @@ class _CounterCorrectionControlsState
                     });
                   },
           ),
+          const SizedBox(height: 16),
           if (selected?.target != null)
             Text(
               'Current version target: ${selected!.target!.count} ${selected.target!.unit} (unit cannot be changed)',
             ),
+          const SizedBox(height: 16),
           TextField(
             controller: _proposedTarget,
             enabled: !_busy,
@@ -350,6 +352,7 @@ class _CounterCorrectionControlsState
               labelText: 'Proposed target count',
             ),
           ),
+          const SizedBox(height: 16),
           TextField(
             controller: _reason,
             enabled: !_busy,

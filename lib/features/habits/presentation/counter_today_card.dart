@@ -173,7 +173,10 @@ class _CounterTodayCardState extends ConsumerState<CounterTodayCard> {
     final label = switch (status) {
       CounterDayEffectiveStatus.notApplicable => 'Not applicable',
       CounterDayEffectiveStatus.unknown => 'Unknown',
-      CounterDayEffectiveStatus.pending => 'Not started',
+      CounterDayEffectiveStatus.pending =>
+        recorded?.progress.hasExplicitZero == true && total == 0
+            ? 'Recorded 0'
+            : 'Not started',
       CounterDayEffectiveStatus.partial => 'In progress',
       CounterDayEffectiveStatus.completed => 'Completed',
       CounterDayEffectiveStatus.failed => 'Failed',

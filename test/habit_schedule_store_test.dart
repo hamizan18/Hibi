@@ -192,7 +192,7 @@ void main() {
         "INSERT INTO habit_occurrences VALUES ('o', 'h', 'v', '2026-11-26', 5, 'pages')",
       );
       await original.customStatement(
-        "INSERT INTO habit_counter_events VALUES ('e', 'o', 2, 1)",
+        "INSERT INTO habit_counter_events (id, occurrence_id, quantity, occurred_at_utc_us) VALUES ('e', 'o', 2, 1)",
       );
       await original.customStatement(
         "INSERT INTO habit_version_audit VALUES ('a', 'h', 'create', NULL, '{}', 1)",
@@ -232,7 +232,7 @@ void main() {
       expect(
         (await migrated.customSelect('PRAGMA user_version').getSingle())
             .read<int>('user_version'),
-        17,
+        19,
       );
     },
   );

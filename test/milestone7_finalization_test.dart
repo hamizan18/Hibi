@@ -273,7 +273,7 @@ void main() {
 
       final version = (await db.customSelect('PRAGMA user_version').getSingle())
           .read<int>('user_version');
-      expect(version, 17);
+      expect(version, 19);
       expect(await db.getSetting('theme'), 'dark');
 
       final fkOn = (await db.customSelect('PRAGMA foreign_keys').getSingle())

@@ -252,7 +252,7 @@ class CounterCorrectionPreviewer {
       final eventRows = await _db
           .customSelect(
             '''
-        SELECT id, quantity, occurred_at_utc_us
+        SELECT id, quantity, occurred_at_utc_us, is_imported_date_only
         FROM habit_counter_events
         WHERE occurrence_id = ?
         ORDER BY occurred_at_utc_us ASC, id ASC
@@ -272,10 +272,22 @@ class CounterCorrectionPreviewer {
         quantities: quantities,
       );
 
+      final zeroRow = await _db
+          .customSelect(
+            '''
+        SELECT recorded_at_utc_us, is_imported_date_only
+        FROM habit_counter_zero_observations
+        WHERE occurrence_id = ?
+        ''',
+            variables: [Variable<String>(occId)],
+          )
+          .getSingleOrNull();
+
       final resRow = await _db
           .customSelect(
             '''
-        SELECT id, state, reason, target_count, progress_total, occurred_at_utc_us
+        SELECT id, state, reason, target_count, progress_total, occurred_at_utc_us,
+               is_imported_date_only
         FROM habit_counter_resolutions
         WHERE occurrence_id = ?
         ''',
@@ -287,7 +299,8 @@ class CounterCorrectionPreviewer {
           .customSelect(
             '''
         SELECT id, recovery_local_date, quantity, original_target_count,
-               original_progress_total, remaining_deficit, note, occurred_at_utc_us
+               original_progress_total, remaining_deficit, note, occurred_at_utc_us,
+               is_imported_date_only
         FROM habit_counter_recoveries
         WHERE occurrence_id = ?
         ORDER BY occurred_at_utc_us ASC, rowid ASC
@@ -349,12 +362,21 @@ class CounterCorrectionPreviewer {
         'local_date': occDateStr,
         'target_count': occTarget,
         'unit': occUnit,
+        'zero_observation': zeroRow == null
+            ? null
+            : {
+                'recorded_at_utc_us': zeroRow.read<int>('recorded_at_utc_us'),
+                'is_imported_date_only': zeroRow.read<int>(
+                  'is_imported_date_only',
+                ),
+              },
         'events': [
           for (final e in eventRows)
             {
               'id': e.read<String>('id'),
               'quantity': e.read<int>('quantity'),
               'occurred_at_utc_us': e.read<int>('occurred_at_utc_us'),
+              'is_imported_date_only': e.read<int>('is_imported_date_only'),
             },
         ],
         'resolution': resRow == null
@@ -366,6 +388,9 @@ class CounterCorrectionPreviewer {
                 'target_count': resRow.read<int>('target_count'),
                 'progress_total': resRow.read<int>('progress_total'),
                 'occurred_at_utc_us': resRow.read<int>('occurred_at_utc_us'),
+                'is_imported_date_only': resRow.read<int>(
+                  'is_imported_date_only',
+                ),
               },
         'recoveries': [
           for (final r in recRows)
@@ -378,6 +403,7 @@ class CounterCorrectionPreviewer {
               'remaining_deficit': r.read<int>('remaining_deficit'),
               'note': r.readNullable<String>('note'),
               'occurred_at_utc_us': r.read<int>('occurred_at_utc_us'),
+              'is_imported_date_only': r.read<int>('is_imported_date_only'),
             },
         ],
       });

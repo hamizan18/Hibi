@@ -65,11 +65,17 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Future public'), findsOneWidget);
       expect(find.text('Future secret'), findsNothing);
+      await tester.ensureVisible(find.text('Future public'));
+      await tester.tap(find.text('Future public'));
+      await tester.pumpAndSettle();
       expect(
         find.textContaining('This habit has not started yet.'),
         findsOneWidget,
       );
       await tester.tap(find.text('Habit options'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Pause, archive or delete'));
+      await tester.tap(find.text('Pause, archive or delete'));
       await tester.pumpAndSettle();
       expect(find.text('Current: not yet started'), findsOneWidget);
       expect(find.text('Add progress'), findsNothing);

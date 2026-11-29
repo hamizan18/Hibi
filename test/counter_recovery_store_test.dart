@@ -90,7 +90,7 @@ void main() {
     expect(entries[0].originalProgress, 2);
     expect(entries[0].remainingDeficit, 2);
     expect(entries[0].note, 'Morning catch-up');
-    expect(entries[0].occurredAtUtc, DateTime(2026, 11, 27, 10, 15).toUtc());
+    expect(entries[0].recordedAtUtc, DateTime(2026, 11, 27, 10, 15).toUtc());
 
     expect(entries[1].id, 'rec2');
     expect(entries[1].quantity, 2);
@@ -238,7 +238,7 @@ void main() {
       expect(
         (await migrated.customSelect('PRAGMA user_version').getSingle())
             .read<int>('user_version'),
-        17,
+        19,
       );
       expect(
         (await CounterResolutionReader(migrated).find('o'))!.state,

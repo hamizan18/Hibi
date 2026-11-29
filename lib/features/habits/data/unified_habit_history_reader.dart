@@ -304,6 +304,11 @@ class UnifiedHabitHistoryReader {
       summary = recov != null && recov.recoveredTotal > 0
           ? '${rec.progress.total}/${rec.progress.target} ${rec.unit} (+${recov.recoveredTotal} recovered)'
           : '${rec.progress.total}/${rec.progress.target} ${rec.unit}';
+      if (status == HabitAnalyticsStatus.pending &&
+          rec.progress.hasExplicitZero &&
+          rec.progress.total == 0) {
+        summary = 'Recorded zero: $summary';
+      }
     } else if (counterEval.configuredTarget != null) {
       summary =
           '0/${counterEval.configuredTarget!.count} ${counterEval.configuredTarget!.unit}';
@@ -329,6 +334,10 @@ class UnifiedHabitHistoryReader {
       partialRatio: partialRatio,
       summaryText: summary,
       hasOccurrence: counterEval.hasOccurrence,
+      scoringUnavailable:
+          status == HabitAnalyticsStatus.pending &&
+          rec?.progress.hasExplicitZero == true,
+      hasExplicitZero: rec?.progress.hasExplicitZero ?? false,
     );
   }
 

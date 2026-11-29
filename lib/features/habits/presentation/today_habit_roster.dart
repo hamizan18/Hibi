@@ -168,116 +168,139 @@ class _TodayHabitRosterState extends ConsumerState<TodayHabitRoster> {
         subtitle: const Text('View progress and actions'),
         children: [
           Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const SizedBox(height: 8),
-            if (applicability == HabitApplicability.unknown)
-              const Text('Finish setting up this habit to see its status.')
-            else if (habit.applicability.reason ==
-                HabitApplicabilityReason.beforeStart)
-              const Text(
-                'This habit has not started yet. You can pause it from its start date.',
-              )
-            else if (applicability == HabitApplicability.notApplicable)
-              const Text('Not scheduled or active today.')
-            else
-              switch (habit.trackingType) {
-                HabitTrackingType.counter => CounterTodayCard(
-                  habit: habit,
-                  date: widget.date,
-                  onChanged: _entrySaved,
-                ),
-                HabitTrackingType.checklist => ChecklistTodayCard(
-                  habit: habit,
-                  date: widget.date,
-                  onChanged: _entrySaved,
-                ),
-                HabitTrackingType.avoidance => AvoidanceTodayCard(
-                  habit: habit,
-                  date: widget.date,
-                  onChanged: _entrySaved,
-                ),
-                HabitTrackingType.boolean => BooleanTodayCard(
-                  habit: habit,
-                  date: widget.date,
-                  onChanged: _entrySaved,
-                ),
-                HabitTrackingType.duration => DurationTodayCard(
-                  habit: habit,
-                  date: widget.date,
-                  onChanged: _entrySaved,
-                ),
-                HabitTrackingType.measurement ||
-                HabitTrackingType.timeOfDay ||
-                HabitTrackingType.range => NumericTodayCard(
-                  habit: habit,
-                  date: widget.date,
-                  onChanged: _entrySaved,
-                ),
-                HabitTrackingType.unconfigured => const Text(
-                  'Finish choosing how to track this habit.',
-                ),
-              },
-            if (habit.trackingType != HabitTrackingType.unconfigured) ...[
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
               const SizedBox(height: 8),
-              ExpansionTile(
-                tilePadding: EdgeInsets.zero,
-                childrenPadding: EdgeInsets.zero,
-                title: const Text('Habit options'),
-                children: [
-                  CounterLifecycleControls(
+              if (applicability == HabitApplicability.unknown)
+                const Text('Finish setting up this habit to see its status.')
+              else if (habit.applicability.reason ==
+                  HabitApplicabilityReason.beforeStart)
+                const Text(
+                  'This habit has not started yet. You can pause it from its start date.',
+                )
+              else if (applicability == HabitApplicability.notApplicable)
+                const Text('Not scheduled or active today.')
+              else
+                switch (habit.trackingType) {
+                  HabitTrackingType.counter => CounterTodayCard(
                     habit: habit,
                     date: widget.date,
-                    onChanged: _lifecycleChanged,
+                    onChanged: _entrySaved,
                   ),
-                  if (habit.applicability.lifecycleState ==
-                          HabitLifecycleState.active &&
-                      habit.trackingType == HabitTrackingType.counter)
-                    CounterRecoveryControls(
-                      habit: habit,
-                      date: widget.date,
-                      showPrivateHistory: _showPrivate,
-                      onChanged: _entrySaved,
+                  HabitTrackingType.checklist => ChecklistTodayCard(
+                    habit: habit,
+                    date: widget.date,
+                    onChanged: _entrySaved,
+                  ),
+                  HabitTrackingType.avoidance => AvoidanceTodayCard(
+                    habit: habit,
+                    date: widget.date,
+                    onChanged: _entrySaved,
+                  ),
+                  HabitTrackingType.boolean => BooleanTodayCard(
+                    habit: habit,
+                    date: widget.date,
+                    onChanged: _entrySaved,
+                  ),
+                  HabitTrackingType.duration => DurationTodayCard(
+                    habit: habit,
+                    date: widget.date,
+                    onChanged: _entrySaved,
+                  ),
+                  HabitTrackingType.measurement ||
+                  HabitTrackingType.timeOfDay ||
+                  HabitTrackingType.range => NumericTodayCard(
+                    habit: habit,
+                    date: widget.date,
+                    onChanged: _entrySaved,
+                  ),
+                  HabitTrackingType.unconfigured => const Text(
+                    'Finish choosing how to track this habit.',
+                  ),
+                },
+              if (habit.trackingType != HabitTrackingType.unconfigured) ...[
+                const SizedBox(height: 8),
+                ExpansionTile(
+                  maintainState: true,
+                  tilePadding: EdgeInsets.zero,
+                  childrenPadding: EdgeInsets.zero,
+                  title: const Text('Habit options'),
+                  children: [
+                    ExpansionTile(
+                      title: const Text('Pause, archive or delete'),
+                      tilePadding: EdgeInsets.zero,
+                      maintainState: true,
+                      children: [
+                        CounterLifecycleControls(
+                          habit: habit,
+                          date: widget.date,
+                          onChanged: _lifecycleChanged,
+                        ),
+                      ],
                     ),
-                  if (habit.trackingType == HabitTrackingType.counter) ...[
-                    CounterFutureVersionControls(
-                      habit: habit,
-                      date: widget.date,
-                      showPrivateHistory: _showPrivate,
-                      onChanged: _lifecycleChanged,
+                    if (habit.applicability.lifecycleState ==
+                            HabitLifecycleState.active &&
+                        (habit.trackingType == HabitTrackingType.counter ||
+                            habit.trackingType == HabitTrackingType.checklist))
+                      ExpansionTile(
+                        title: const Text('Recovery'),
+                        tilePadding: EdgeInsets.zero,
+                        maintainState: true,
+                        children: [
+                          if (habit.trackingType == HabitTrackingType.counter)
+                            CounterRecoveryControls(
+                              habit: habit,
+                              date: widget.date,
+                              showPrivateHistory: _showPrivate,
+                              onChanged: _entrySaved,
+                            )
+                          else
+                            ChecklistRecoveryControls(
+                              habit: habit,
+                              date: widget.date,
+                              showPrivateHistory: _showPrivate,
+                              onChanged: _entrySaved,
+                            ),
+                        ],
+                      ),
+                    ExpansionTile(
+                      title: const Text('Versions, corrections and history'),
+                      tilePadding: EdgeInsets.zero,
+                      maintainState: true,
+                      children: [
+                        if (habit.trackingType ==
+                            HabitTrackingType.counter) ...[
+                          CounterFutureVersionControls(
+                            habit: habit,
+                            date: widget.date,
+                            showPrivateHistory: _showPrivate,
+                            onChanged: _lifecycleChanged,
+                          ),
+                          CounterCorrectionControls(
+                            habit: habit,
+                            date: widget.date,
+                            showPrivateHistory: _showPrivate,
+                            onChanged: _lifecycleChanged,
+                          ),
+                          CounterAuditHistoryControls(
+                            habit: habit,
+                            date: widget.date,
+                            showPrivateHistory: _showPrivate,
+                          ),
+                        ] else
+                          NonCounterVersionAndAuditControls(
+                            habit: habit,
+                            date: widget.date,
+                            showPrivateHistory: _showPrivate,
+                            onChanged: _lifecycleChanged,
+                          ),
+                      ],
                     ),
-                    CounterCorrectionControls(
-                      habit: habit,
-                      date: widget.date,
-                      showPrivateHistory: _showPrivate,
-                      onChanged: _lifecycleChanged,
-                    ),
-                    CounterAuditHistoryControls(
-                      habit: habit,
-                      date: widget.date,
-                      showPrivateHistory: _showPrivate,
-                    ),
-                  ] else
-                    NonCounterVersionAndAuditControls(
-                      habit: habit,
-                      date: widget.date,
-                      showPrivateHistory: _showPrivate,
-                      onChanged: _lifecycleChanged,
-                    ),
-                  if (habit.applicability.lifecycleState ==
-                          HabitLifecycleState.active &&
-                      habit.trackingType == HabitTrackingType.checklist)
-                    ChecklistRecoveryControls(
-                      habit: habit,
-                      date: widget.date,
-                      showPrivateHistory: _showPrivate,
-                      onChanged: _entrySaved,
-                    ),
-                ],
-              ),
+                  ],
+                ),
+              ],
             ],
-          ],
-        ),
+          ),
         ],
       ),
     );

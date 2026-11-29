@@ -203,7 +203,7 @@ void main() {
     final original = AppDatabase(NativeDatabase(file));
     await prepare(original);
     await original.customStatement(
-      "INSERT INTO habit_counter_events VALUES ('legacy', 'o', 2, 1)",
+      "INSERT INTO habit_counter_events (id, occurrence_id, quantity, occurred_at_utc_us) VALUES ('legacy', 'o', 2, 1)",
     );
     await original.close();
     final legacy = sqlite3.open(file.path);
@@ -298,7 +298,7 @@ void main() {
     final original = AppDatabase(NativeDatabase(file));
     await prepare(original);
     await original.customStatement(
-      "INSERT INTO habit_counter_events VALUES ('legacy', 'o', 2, 1)",
+      "INSERT INTO habit_counter_events (id, occurrence_id, quantity, occurred_at_utc_us) VALUES ('legacy', 'o', 2, 1)",
     );
     await original.close();
     final legacy = sqlite3.open(file.path);

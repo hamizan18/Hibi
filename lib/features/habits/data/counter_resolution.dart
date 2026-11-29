@@ -17,14 +17,16 @@ class CounterResolution {
     required this.reason,
     required this.target,
     required this.progress,
-    required this.occurredAtUtc,
+    required this.recordedAtUtc,
+    required this.isImportedDateOnly,
   });
   final String id;
   final CounterResolutionState state;
   final String? reason;
   final int target;
   final int progress;
-  final DateTime occurredAtUtc;
+  final DateTime recordedAtUtc;
+  final bool isImportedDateOnly;
 }
 
 class CounterResolutionReader {
@@ -34,7 +36,7 @@ class CounterResolutionReader {
   Future<CounterResolution?> find(String occurrenceId) async {
     final row = await _db
         .customSelect(
-          'SELECT id, state, reason, target_count, progress_total, occurred_at_utc_us FROM habit_counter_resolutions WHERE occurrence_id = ?',
+          'SELECT id, state, reason, target_count, progress_total, occurred_at_utc_us, is_imported_date_only FROM habit_counter_resolutions WHERE occurrence_id = ?',
           variables: [Variable<String>(occurrenceId)],
         )
         .getSingleOrNull();
@@ -45,7 +47,8 @@ class CounterResolutionReader {
       reason: row.readNullable<String>('reason'),
       target: row.read<int>('target_count'),
       progress: row.read<int>('progress_total'),
-      occurredAtUtc: DateTime.fromMicrosecondsSinceEpoch(
+      isImportedDateOnly: row.read<int>('is_imported_date_only') == 1,
+      recordedAtUtc: DateTime.fromMicrosecondsSinceEpoch(
         row.read<int>('occurred_at_utc_us'),
         isUtc: true,
       ),

@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/services/app_clock.dart';
+import '../../data_management/data/legacy_zero_money_reader.dart';
 import '../../habits/domain/habit_schedule.dart';
 import '../domain/finance_models.dart';
 
@@ -17,12 +18,14 @@ class FinanceDashboardSnapshot {
     required List<FinanceTransfer> recentTransfers,
     required List<BudgetPeriodStatus> budgetStatuses,
     required List<FinanceAuditRecord> auditTrail,
+    required List<LegacyZeroMoneyObservation> zeroMoneyObservations,
   }) : walletBalances = List.unmodifiable(walletBalances),
        categories = List.unmodifiable(categories),
        recentTransactions = List.unmodifiable(recentTransactions),
        recentTransfers = List.unmodifiable(recentTransfers),
        budgetStatuses = List.unmodifiable(budgetStatuses),
-       auditTrail = List.unmodifiable(auditTrail);
+       auditTrail = List.unmodifiable(auditTrail),
+       zeroMoneyObservations = List.unmodifiable(zeroMoneyObservations);
 
   final FinancePeriodReport report;
   final List<WalletBalanceSummary> walletBalances;
@@ -31,6 +34,7 @@ class FinanceDashboardSnapshot {
   final List<FinanceTransfer> recentTransfers;
   final List<BudgetPeriodStatus> budgetStatuses;
   final List<FinanceAuditRecord> auditTrail;
+  final List<LegacyZeroMoneyObservation> zeroMoneyObservations;
 }
 
 /// Transactional local-only Finance service (wallets, categories, income/expense,
@@ -712,6 +716,7 @@ class FinanceService {
     final transfers = await readTransfers(includeDeleted: false);
     final budgets = await readBudgets();
     final audits = await readAuditTrail();
+    final zeroMoneyObservations = await LegacyZeroMoneyReader(_db).readAll();
 
     final walletBalances = [
       for (final w in wallets)
@@ -750,6 +755,7 @@ class FinanceService {
       recentTransfers: transfers,
       budgetStatuses: budgetStatuses,
       auditTrail: audits,
+      zeroMoneyObservations: zeroMoneyObservations,
     );
   });
 

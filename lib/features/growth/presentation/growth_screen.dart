@@ -928,7 +928,7 @@ class _GrowthViewState extends ConsumerState<GrowthView> {
                   ],
                   if (_selectedFocusKind == FocusSessionKind.focus &&
                       durationHabits.isNotEmpty) ...[
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 16),
                     DropdownButtonFormField<String?>(
                       isExpanded: true,
                       initialValue: _selectedFocusHabitId,
@@ -1096,7 +1096,7 @@ class _JournalEntryDialogState extends State<_JournalEntryDialog> {
               controller: _titleController,
               decoration: const InputDecoration(labelText: 'Title (optional)'),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 16),
             DropdownButtonFormField<JournalMood?>(
               isExpanded: true,
               initialValue: _mood,
@@ -1114,7 +1114,7 @@ class _JournalEntryDialogState extends State<_JournalEntryDialog> {
               ],
               onChanged: (value) => setState(() => _mood = value),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 16),
             TextField(
               controller: _reflectionController,
               maxLines: 3,
@@ -1122,7 +1122,7 @@ class _JournalEntryDialogState extends State<_JournalEntryDialog> {
                 labelText: 'Reflection (optional)',
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 16),
             TextField(
               controller: _gratitudeController,
               maxLines: 2,
@@ -1130,7 +1130,7 @@ class _JournalEntryDialogState extends State<_JournalEntryDialog> {
                 labelText: 'Gratitude (optional)',
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 16),
             TextField(
               controller: _tagsController,
               decoration: const InputDecoration(
@@ -1247,7 +1247,7 @@ class _CreateGoalDialogState extends State<_CreateGoalDialog> {
               controller: _titleController,
               decoration: const InputDecoration(labelText: 'Goal title'),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 16),
             TextField(
               controller: _descriptionController,
               maxLines: 2,
@@ -1255,7 +1255,7 @@ class _CreateGoalDialogState extends State<_CreateGoalDialog> {
                 labelText: 'Description (optional)',
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 16),
             DropdownButtonFormField<GoalStatus>(
               isExpanded: true,
               initialValue: _status,
@@ -1268,7 +1268,7 @@ class _CreateGoalDialogState extends State<_CreateGoalDialog> {
                 if (v != null) setState(() => _status = v);
               },
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 16),
             TextField(
               controller: _targetUnitsController,
               keyboardType: TextInputType.number,
@@ -1276,7 +1276,7 @@ class _CreateGoalDialogState extends State<_CreateGoalDialog> {
                 labelText: 'Target units (optional)',
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 16),
             TextField(
               controller: _unitLabelController,
               decoration: const InputDecoration(
@@ -1364,7 +1364,7 @@ class _ManualGoalProgressDialogState extends State<_ManualGoalProgressDialog> {
               labelText: 'Units (${widget.unitLabel ?? 'units'})',
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 16),
           TextField(
             controller: _noteController,
             decoration: const InputDecoration(labelText: 'Note (optional)'),

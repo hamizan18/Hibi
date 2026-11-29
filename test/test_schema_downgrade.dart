@@ -1,7 +1,28 @@
 import 'package:sqlite3/sqlite3.dart';
 
+/// Reconstructs pre-v18 event tables for legacy migration fixtures.
+void dropV18Schema(Database db) {
+  db.execute('DROP TABLE IF EXISTS habit_counter_zero_observations');
+  db.execute('DROP TABLE IF EXISTS legacy_habit_import_receipts');
+  db.execute('DROP TABLE IF EXISTS legacy_wallet_import_receipts');
+  db.execute('DROP TABLE IF EXISTS legacy_zero_money_observations');
+  for (final table in [
+    'habit_counter_events',
+    'habit_counter_event_audit',
+    'habit_counter_resolutions',
+    'habit_counter_recoveries',
+    'habit_checklist_item_logs',
+    'habit_checklist_item_recoveries',
+    'habit_avoidance_incidents',
+    'habit_avoidance_resolutions',
+  ]) {
+    db.execute('ALTER TABLE $table DROP COLUMN is_imported_date_only');
+  }
+}
+
 /// Drops schema version 17 Privacy, Reminders & Backup tables for legacy migration fixtures.
 void dropV17Schema(Database db) {
+  dropV18Schema(db);
   db.execute('DROP TABLE IF EXISTS backup_history');
   db.execute('DROP TABLE IF EXISTS habit_reminders');
 }

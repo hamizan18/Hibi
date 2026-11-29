@@ -315,7 +315,7 @@ void main() {
         CounterResolutionState.failed,
       );
       await db.customStatement(
-        "INSERT INTO habit_counter_events VALUES ('tampered', 'failed', 1, 1)",
+        "INSERT INTO habit_counter_events (id, occurrence_id, quantity, occurred_at_utc_us) VALUES ('tampered', 'failed', 1, 1)",
       );
       expect(
         (await CounterDayReader(db).evaluate(

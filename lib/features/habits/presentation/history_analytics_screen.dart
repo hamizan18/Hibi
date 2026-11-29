@@ -265,6 +265,7 @@ class _HistoryAnalyticsViewState extends ConsumerState<HistoryAnalyticsView> {
                 _reload();
               },
             ),
+            const SizedBox(height: 16),
             DropdownButtonFormField<HabitTrackingType?>(
               initialValue: _selectedType,
               isExpanded: true,
@@ -292,6 +293,7 @@ class _HistoryAnalyticsViewState extends ConsumerState<HistoryAnalyticsView> {
                 _reload();
               },
             ),
+            const SizedBox(height: 16),
             DropdownButtonFormField<String?>(
               key: ValueKey(('habit', validHabit)),
               initialValue: validHabit,
@@ -316,6 +318,7 @@ class _HistoryAnalyticsViewState extends ConsumerState<HistoryAnalyticsView> {
                 _reload();
               },
             ),
+            const SizedBox(height: 16),
             DropdownButtonFormField<StreakCompletionMode>(
               initialValue: _streakMode,
               isExpanded: true,

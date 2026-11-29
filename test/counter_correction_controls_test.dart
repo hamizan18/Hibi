@@ -88,6 +88,14 @@ void main() {
         find.widgetWithText(TextField, 'Correction reason (optional)'),
         'Fix typo',
       );
+      final targetField = tester.getRect(
+        find.widgetWithText(TextField, 'Proposed target count'),
+      );
+      final reasonField = tester.getRect(
+        find.widgetWithText(TextField, 'Correction reason (optional)'),
+      );
+      expect(reasonField.top - targetField.bottom, greaterThanOrEqualTo(16));
+
       await tester.tap(find.text('Preview target correction'));
       await tester.pumpAndSettle();
 

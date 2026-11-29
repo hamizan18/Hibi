@@ -688,6 +688,7 @@ class _NonCounterVersionAndAuditControlsState
             ],
           ),
           if (_expanded && canSchedule) ...[
+            const SizedBox(height: 8),
             TextField(
               controller: _name,
               enabled: !_busy,
@@ -695,7 +696,9 @@ class _NonCounterVersionAndAuditControlsState
                 labelText: 'Future version name',
               ),
             ),
+            const SizedBox(height: 16),
             ..._buildTypedTargetFields(latest.trackingType),
+            const SizedBox(height: 16),
             DropdownButtonFormField<_NonCounterScheduleKind>(
               initialValue: _scheduleKind,
               decoration: const InputDecoration(labelText: 'Future schedule'),
@@ -803,11 +806,13 @@ class _NonCounterVersionAndAuditControlsState
               labelText: 'Future measurement target',
             ),
           ),
+          const SizedBox(height: 16),
           TextField(
             controller: _unit,
             enabled: !_busy,
             decoration: const InputDecoration(labelText: 'Future target unit'),
           ),
+          const SizedBox(height: 16),
           DropdownButtonFormField<MeasurementComparisonRule>(
             initialValue: _measurementRule,
             decoration: const InputDecoration(labelText: 'Future comparison'),
@@ -831,6 +836,7 @@ class _NonCounterVersionAndAuditControlsState
               labelText: 'Future target time (HH:MM)',
             ),
           ),
+          const SizedBox(height: 16),
           DropdownButtonFormField<TimeComparisonRule>(
             initialValue: _timeRule,
             decoration: const InputDecoration(labelText: 'Future comparison'),
@@ -850,6 +856,7 @@ class _NonCounterVersionAndAuditControlsState
             ],
             onChanged: _busy ? null : (v) => setState(() => _timeRule = v!),
           ),
+          const SizedBox(height: 16),
           if (_timeRule == TimeComparisonRule.atOrNear)
             const Text('At or near completes only at the exact target minute.'),
           TextField(
@@ -870,6 +877,7 @@ class _NonCounterVersionAndAuditControlsState
               labelText: 'Future minimum value',
             ),
           ),
+          const SizedBox(height: 16),
           TextField(
             controller: _rangeMax,
             enabled: !_busy,
@@ -877,11 +885,13 @@ class _NonCounterVersionAndAuditControlsState
               labelText: 'Future maximum value',
             ),
           ),
+          const SizedBox(height: 16),
           TextField(
             controller: _unit,
             enabled: !_busy,
             decoration: const InputDecoration(labelText: 'Future target unit'),
           ),
+          const SizedBox(height: 16),
           TextField(
             controller: _tolerance,
             enabled: !_busy,

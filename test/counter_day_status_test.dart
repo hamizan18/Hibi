@@ -204,7 +204,7 @@ void main() {
       "INSERT INTO habit_occurrences VALUES ('uo', 'u', 'uv', '2026-11-26', 5, 'pages')",
     );
     await db.customStatement(
-      "INSERT INTO habit_counter_events VALUES ('ue', 'uo', 3, 1)",
+      "INSERT INTO habit_counter_events (id, occurrence_id, quantity, occurred_at_utc_us) VALUES ('ue', 'uo', 3, 1)",
     );
     final unknownWithRecord = await reader.evaluate(
       habitId: 'u',
@@ -267,7 +267,7 @@ void main() {
       FixedClock(),
     ).resolve(id: 'r', occurrenceId: 'o', state: CounterResolutionState.failed);
     await db.customStatement(
-      "INSERT INTO habit_counter_events VALUES ('raw_e2', 'o', 3, 2)",
+      "INSERT INTO habit_counter_events (id, occurrence_id, quantity, occurred_at_utc_us) VALUES ('raw_e2', 'o', 3, 2)",
     );
     final mismatchedResolution = await reader.evaluate(
       habitId: 'h',

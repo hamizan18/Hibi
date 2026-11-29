@@ -17,6 +17,7 @@ import '../../reminders/data/reminder_service.dart';
 import '../application/data_providers.dart';
 import '../data/backup_restore_service.dart';
 import '../data/export_service.dart';
+import 'legacy_source_review_screen.dart';
 
 class _MoreSnapshot {
   const _MoreSnapshot({
@@ -638,6 +639,15 @@ class _PrivacyRemindersDataViewState
                       icon: const Icon(Icons.restore),
                       label: const Text('Restore backup'),
                     ),
+                    OutlinedButton.icon(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const LegacySourceReviewScreen(),
+                        ),
+                      ),
+                      icon: const Icon(Icons.fact_check_outlined),
+                      label: const Text('Review old note'),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -885,7 +895,7 @@ class _SelectRestoreFileDialogState extends State<_SelectRestoreFileDialog> {
               if (v != null) setState(() => _selected = v);
             },
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 16),
           TextField(
             controller: _passphraseController,
             obscureText: true,
@@ -1003,29 +1013,19 @@ class _AddReminderDialogState extends State<_AddReminderDialog> {
                 if (v != null) setState(() => _habitId = v);
               },
             ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _hourController,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Hour (0-23)'),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextField(
-                    controller: _minuteController,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Minute (0-59)',
-                    ),
-                  ),
-                ),
-              ],
+            const SizedBox(height: 16),
+            TextField(
+              controller: _hourController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Hour (0-23)'),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _minuteController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Minute (0-59)'),
+            ),
+            const SizedBox(height: 16),
             TextField(
               controller: _messageController,
               decoration: const InputDecoration(

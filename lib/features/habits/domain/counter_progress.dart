@@ -3,11 +3,17 @@ enum CounterProgressStatus { pending, partial, completed }
 
 /// Exact whole-number progress against the occurrence's historical target.
 class CounterProgress {
-  const CounterProgress._(this.target, this.total, this.status);
+  const CounterProgress._(
+    this.target,
+    this.total,
+    this.status,
+    this.hasExplicitZero,
+  );
 
   factory CounterProgress.fromEvents({
     required int target,
     required Iterable<int> quantities,
+    bool hasExplicitZero = false,
   }) {
     const maximum = 9223372036854775807;
     if (target <= 0 || target > maximum) {
@@ -33,10 +39,11 @@ class CounterProgress {
         : total < target
         ? CounterProgressStatus.partial
         : CounterProgressStatus.completed;
-    return CounterProgress._(target, total, status);
+    return CounterProgress._(target, total, status, hasExplicitZero);
   }
 
   final int target;
   final int total;
   final CounterProgressStatus status;
+  final bool hasExplicitZero;
 }

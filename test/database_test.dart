@@ -31,7 +31,7 @@ void main() {
     final version = await database
         .customSelect('PRAGMA user_version')
         .getSingle();
-    expect(version.read<int>('user_version'), 17);
+    expect(version.read<int>('user_version'), 19);
     final foreignKeys = await database
         .customSelect('PRAGMA foreign_keys')
         .getSingle();
@@ -48,6 +48,74 @@ void main() {
       throwsA(isA<Exception>()),
     );
   });
+
+  test(
+    'v17 event timestamps survive migration without becoming imports',
+    () async {
+      final directory = await Directory.systemTemp.createTemp('hibi_v17_');
+      addTearDown(() => directory.delete(recursive: true));
+      final file = File(path.join(directory.path, 'test.sqlite'));
+      final original = AppDatabase(NativeDatabase(file));
+      await original.customStatement("INSERT INTO habits VALUES ('h', 1)");
+      await original.customStatement(
+        "INSERT INTO habit_versions VALUES ('v', 'h', 'Example', '2020-01-01', NULL, 1, 1)",
+      );
+      await original.customStatement(
+        "INSERT INTO habit_counter_targets VALUES ('v', 5, 'items')",
+      );
+      await original.customStatement(
+        "INSERT INTO habit_occurrences VALUES ('o', 'h', 'v', '2020-01-01', 5, 'items')",
+      );
+      await original.customStatement(
+        "INSERT INTO habit_counter_events (id, occurrence_id, quantity, occurred_at_utc_us) VALUES ('e', 'o', 1, 123)",
+      );
+      await original.close();
+
+      final legacy = sqlite.sqlite3.open(file.path);
+      dropV18Schema(legacy);
+      legacy.execute('PRAGMA user_version = 17');
+      legacy.close();
+
+      final migrated = AppDatabase(NativeDatabase(file));
+      addTearDown(migrated.close);
+      final row = await migrated
+          .customSelect(
+            "SELECT occurred_at_utc_us, is_imported_date_only FROM habit_counter_events WHERE id = 'e'",
+          )
+          .getSingle();
+      expect(row.read<int>('occurred_at_utc_us'), 123);
+      expect(row.read<int>('is_imported_date_only'), 0);
+      for (final table in [
+        'habit_counter_events',
+        'habit_counter_event_audit',
+        'habit_counter_resolutions',
+        'habit_counter_recoveries',
+        'habit_checklist_item_logs',
+        'habit_checklist_item_recoveries',
+        'habit_avoidance_incidents',
+        'habit_avoidance_resolutions',
+      ]) {
+        final columns = await migrated
+            .customSelect('PRAGMA table_info($table)')
+            .get();
+        final marker = columns.singleWhere(
+          (column) => column.read<String>('name') == 'is_imported_date_only',
+        );
+        expect(marker.read<int>('notnull'), 1);
+        expect(marker.read<String>('dflt_value'), '0');
+      }
+      await expectLater(
+        migrated.customStatement(
+          "INSERT INTO habit_counter_events VALUES ('bad', 'o', 1, 123, 2)",
+        ),
+        throwsA(isA<Exception>()),
+      );
+      expect(
+        await migrated.customSelect('PRAGMA foreign_key_check').get(),
+        isEmpty,
+      );
+    },
+  );
 
   test('settings survive closing and reopening a disk database', () async {
     final directory = await Directory.systemTemp.createTemp(
@@ -145,7 +213,7 @@ void main() {
     expect(
       (await reopened.customSelect('PRAGMA user_version').getSingle())
           .read<int>('user_version'),
-      17,
+      19,
     );
     expect(
       (await reopened
@@ -334,7 +402,7 @@ void main() {
     expect(
       (await reopened.customSelect('PRAGMA user_version').getSingle())
           .read<int>('user_version'),
-      17,
+      19,
     );
     await reopened.close();
   });

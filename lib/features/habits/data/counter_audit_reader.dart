@@ -35,14 +35,31 @@ class CounterEventAuditRecord {
     required this.occurrenceId,
     required this.occurrenceDate,
     required this.quantity,
-    required this.occurredAtUtc,
+    required this.recordedAtUtc,
+    required this.isImportedDateOnly,
   });
 
   final String eventId;
   final String occurrenceId;
   final LocalDate occurrenceDate;
   final int quantity;
-  final DateTime occurredAtUtc;
+  final DateTime recordedAtUtc;
+  final bool isImportedDateOnly;
+}
+
+/// Imported date-only zero, recorded at the actual import instant.
+class CounterZeroObservationAuditRecord {
+  const CounterZeroObservationAuditRecord({
+    required this.occurrenceId,
+    required this.occurrenceDate,
+    required this.recordedAtUtc,
+    required this.isImportedDateOnly,
+  });
+
+  final String occurrenceId;
+  final LocalDate occurrenceDate;
+  final DateTime recordedAtUtc;
+  final bool isImportedDateOnly;
 }
 
 /// Resolution audit snapshot paired with its occurrence local date.
@@ -81,6 +98,7 @@ class CounterAuditTrail {
     required this.resolutionAudits,
     required this.recoveryAudits,
     this.correctionAudits = const [],
+    this.zeroObservations = const [],
   });
 
   final String habitId;
@@ -90,10 +108,11 @@ class CounterAuditTrail {
   final List<CounterResolutionAuditRecord> resolutionAudits;
   final List<CounterRecoveryAuditRecord> recoveryAudits;
   final List<CounterCorrectionAuditRecord> correctionAudits;
+  final List<CounterZeroObservationAuditRecord> zeroObservations;
 }
 
-/// Reads all persisted audit streams for a counter habit in one read
-/// transaction without inventing missing legacy audit records.
+/// Reads persisted audit streams in one transaction without inventing audits.
+/// Event lists are ordered by recording instant, not historical activity time.
 class CounterAuditReader {
   const CounterAuditReader(this._db);
 
@@ -144,8 +163,11 @@ class CounterAuditReader {
     final eventAuditRows = await _db
         .customSelect(
           '''
-          SELECT a.event_id, a.occurrence_id, o.local_date, a.quantity, a.occurred_at_utc_us
+          SELECT a.event_id, a.occurrence_id, o.local_date, a.quantity,
+                 a.occurred_at_utc_us,
+                 (a.is_imported_date_only OR e.is_imported_date_only) AS is_imported_date_only
           FROM habit_counter_event_audit a
+          JOIN habit_counter_events e ON e.id = a.event_id
           JOIN habit_occurrences o ON o.id = a.occurrence_id
           WHERE o.habit_id = ?
           ORDER BY a.occurred_at_utc_us ASC, a.event_id ASC
@@ -160,18 +182,47 @@ class CounterAuditReader {
           occurrenceId: row.read<String>('occurrence_id'),
           occurrenceDate: _parseDate(row.read<String>('local_date')),
           quantity: row.read<int>('quantity'),
-          occurredAtUtc: DateTime.fromMicrosecondsSinceEpoch(
+          isImportedDateOnly: row.read<int>('is_imported_date_only') == 1,
+          recordedAtUtc: DateTime.fromMicrosecondsSinceEpoch(
             row.read<int>('occurred_at_utc_us'),
             isUtc: true,
           ),
         ),
     ]);
 
+    final zeroRows = await _db
+        .customSelect(
+          '''
+      SELECT z.occurrence_id, o.local_date, z.recorded_at_utc_us,
+             z.is_imported_date_only
+      FROM habit_counter_zero_observations z
+      JOIN habit_occurrences o ON o.id = z.occurrence_id
+      WHERE o.habit_id = ?
+      ORDER BY z.recorded_at_utc_us ASC, z.occurrence_id ASC
+      ''',
+          variables: [Variable<String>(habitId)],
+        )
+        .get();
+    final zeroObservations =
+        List<CounterZeroObservationAuditRecord>.unmodifiable([
+          for (final row in zeroRows)
+            CounterZeroObservationAuditRecord(
+              occurrenceId: row.read<String>('occurrence_id'),
+              occurrenceDate: _parseDate(row.read<String>('local_date')),
+              recordedAtUtc: DateTime.fromMicrosecondsSinceEpoch(
+                row.read<int>('recorded_at_utc_us'),
+                isUtc: true,
+              ),
+              isImportedDateOnly: row.read<int>('is_imported_date_only') == 1,
+            ),
+        ]);
+
     final resolutionRows = await _db
         .customSelect(
           '''
           SELECT r.id, r.occurrence_id, o.local_date, r.state, r.reason,
-                 r.target_count, r.progress_total, r.occurred_at_utc_us
+                 r.target_count, r.progress_total, r.occurred_at_utc_us,
+                 r.is_imported_date_only
           FROM habit_counter_resolutions r
           JOIN habit_occurrences o ON o.id = r.occurrence_id
           WHERE o.habit_id = ?
@@ -193,7 +244,8 @@ class CounterAuditReader {
             reason: row.readNullable<String>('reason'),
             target: row.read<int>('target_count'),
             progress: row.read<int>('progress_total'),
-            occurredAtUtc: DateTime.fromMicrosecondsSinceEpoch(
+            isImportedDateOnly: row.read<int>('is_imported_date_only') == 1,
+            recordedAtUtc: DateTime.fromMicrosecondsSinceEpoch(
               row.read<int>('occurred_at_utc_us'),
               isUtc: true,
             ),
@@ -207,7 +259,7 @@ class CounterAuditReader {
           SELECT rec.id, rec.occurrence_id, o.local_date AS occurrence_date,
                  rec.recovery_local_date, rec.quantity, rec.original_target_count,
                  rec.original_progress_total, rec.remaining_deficit, rec.note,
-                 rec.occurred_at_utc_us
+                 rec.occurred_at_utc_us, rec.is_imported_date_only
           FROM habit_counter_recoveries rec
           JOIN habit_occurrences o ON o.id = rec.occurrence_id
           WHERE o.habit_id = ?
@@ -229,7 +281,8 @@ class CounterAuditReader {
             originalProgress: row.read<int>('original_progress_total'),
             remainingDeficit: row.read<int>('remaining_deficit'),
             note: row.readNullable<String>('note'),
-            occurredAtUtc: DateTime.fromMicrosecondsSinceEpoch(
+            isImportedDateOnly: row.read<int>('is_imported_date_only') == 1,
+            recordedAtUtc: DateTime.fromMicrosecondsSinceEpoch(
               row.read<int>('occurred_at_utc_us'),
               isUtc: true,
             ),
@@ -283,6 +336,7 @@ class CounterAuditReader {
       resolutionAudits: resolutionAudits,
       recoveryAudits: recoveryAudits,
       correctionAudits: correctionAudits,
+      zeroObservations: zeroObservations,
     );
   });
 }

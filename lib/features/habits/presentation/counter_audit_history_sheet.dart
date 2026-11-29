@@ -222,6 +222,16 @@ class _CounterAuditHistorySheetState
                     ),
                   const SizedBox(height: 8),
                   Text(
+                    'Imported zero observations (${audit.zeroObservations.length})',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  for (final zero in audit.zeroObservations)
+                    Text(
+                      '• ${_formatDate(zero.occurrenceDate)}: Recorded 0 '
+                      '(imported date-only; recorded at ${zero.recordedAtUtc.toIso8601String()})',
+                    ),
+                  const SizedBox(height: 8),
+                  Text(
                     'Explicit resolution audits (${audit.resolutionAudits.length})',
                     style: Theme.of(context).textTheme.titleMedium,
                   ),

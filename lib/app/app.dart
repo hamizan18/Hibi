@@ -64,8 +64,18 @@ class HibiApp extends ConsumerWidget {
         debugShowCheckedModeBanner: false,
         theme: createHibiTheme(),
         routerConfig: ref.watch(_routerProvider),
-        builder: (context, child) =>
-            AppLockGate(child: child ?? const SizedBox.shrink()),
+        builder: (context, child) => Actions(
+          actions: {
+            EditableTextTapOutsideIntent:
+                CallbackAction<EditableTextTapOutsideIntent>(
+                  onInvoke: (intent) {
+                    intent.focusNode.unfocus();
+                    return null;
+                  },
+                ),
+          },
+          child: AppLockGate(child: child ?? const SizedBox.shrink()),
+        ),
       ),
       loading: () => MaterialApp(
         theme: createHibiTheme(),

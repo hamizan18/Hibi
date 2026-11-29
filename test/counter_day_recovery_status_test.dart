@@ -125,7 +125,7 @@ void main() {
       state: CounterResolutionState.excused,
     );
     await db.customStatement(
-      "INSERT INTO habit_counter_recoveries VALUES ('bad_excused', 'o_excused', '2026-11-27', 2, 5, 0, 3, NULL, 10)",
+      "INSERT INTO habit_counter_recoveries (id, occurrence_id, recovery_local_date, quantity, original_target_count, original_progress_total, remaining_deficit, note, occurred_at_utc_us) VALUES ('bad_excused', 'o_excused', '2026-11-27', 2, 5, 0, 3, NULL, 10)",
     );
 
     final reader = CounterDayReader(db);
@@ -152,7 +152,7 @@ void main() {
       state: CounterResolutionState.failed,
     );
     await db.customStatement(
-      "INSERT INTO habit_counter_recoveries VALUES ('bad_date', 'o_same_date', '2026-11-27', 5, 5, 0, 0, NULL, 20)",
+      "INSERT INTO habit_counter_recoveries (id, occurrence_id, recovery_local_date, quantity, original_target_count, original_progress_total, remaining_deficit, note, occurred_at_utc_us) VALUES ('bad_date', 'o_same_date', '2026-11-27', 5, 5, 0, 0, NULL, 20)",
     );
 
     final sameDateConflict = await reader.evaluate(

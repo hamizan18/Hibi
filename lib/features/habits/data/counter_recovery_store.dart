@@ -19,7 +19,8 @@ class CounterRecoveryRecord {
     required this.originalProgress,
     required this.remainingDeficit,
     required this.note,
-    required this.occurredAtUtc,
+    required this.recordedAtUtc,
+    required this.isImportedDateOnly,
   });
 
   final String id;
@@ -30,7 +31,8 @@ class CounterRecoveryRecord {
   final int originalProgress;
   final int remainingDeficit;
   final String? note;
-  final DateTime occurredAtUtc;
+  final DateTime recordedAtUtc;
+  final bool isImportedDateOnly;
 }
 
 class CounterRecoveryReader {
@@ -46,7 +48,7 @@ class CounterRecoveryReader {
           '''
       SELECT id, occurrence_id, recovery_local_date, quantity,
              original_target_count, original_progress_total, remaining_deficit,
-             note, occurred_at_utc_us
+             note, occurred_at_utc_us, is_imported_date_only
       FROM habit_counter_recoveries
       WHERE occurrence_id = ?
       ORDER BY occurred_at_utc_us ASC, rowid ASC
@@ -65,7 +67,8 @@ class CounterRecoveryReader {
           originalProgress: row.read<int>('original_progress_total'),
           remainingDeficit: row.read<int>('remaining_deficit'),
           note: row.readNullable<String>('note'),
-          occurredAtUtc: DateTime.fromMicrosecondsSinceEpoch(
+          isImportedDateOnly: row.read<int>('is_imported_date_only') == 1,
+          recordedAtUtc: DateTime.fromMicrosecondsSinceEpoch(
             row.read<int>('occurred_at_utc_us'),
             isUtc: true,
           ),

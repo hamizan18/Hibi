@@ -55,7 +55,9 @@ Future<void> createHabit(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('selected suggestions persist as category and unit', (tester) async {
+  testWidgets('selected suggestions persist as category and unit', (
+    tester,
+  ) async {
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
     await pumpBuilder(tester, db);
@@ -77,21 +79,38 @@ void main() {
     expect(row.read<String>('unit'), 'pages');
   });
 
-  testWidgets('suggestions and custom category and unit are saved', (tester) async {
+  testWidgets('suggestions and custom category and unit are saved', (
+    tester,
+  ) async {
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
     await pumpBuilder(tester, db);
-    expect(find.text('Group similar habits, or type your own category.'), findsOneWidget);
+    expect(
+      find.text('Group similar habits, or type your own category.'),
+      findsOneWidget,
+    );
     final fitness = find.widgetWithText(ChoiceChip, 'Fitness');
     await tester.ensureVisible(fitness);
     await tester.tap(fitness);
     await tester.pumpAndSettle();
-    expect(tester.widget<TextFormField>(find.widgetWithText(TextFormField, 'Category')).controller!.text, 'Fitness');
+    expect(
+      tester
+          .widget<TextFormField>(find.widgetWithText(TextFormField, 'Category'))
+          .controller!
+          .text,
+      'Fitness',
+    );
     final pages = find.widgetWithText(ChoiceChip, 'pages');
     await tester.ensureVisible(pages);
     await tester.tap(pages);
     await tester.pumpAndSettle();
-    expect(tester.widget<TextFormField>(find.widgetWithText(TextFormField, 'Unit')).controller!.text, 'pages');
+    expect(
+      tester
+          .widget<TextFormField>(find.widgetWithText(TextFormField, 'Unit'))
+          .controller!
+          .text,
+      'pages',
+    );
     await enterField(tester, 'Name', 'Read');
     await enterField(tester, 'Category', 'My books');
     await enterField(tester, 'Unit', 'chapters');
@@ -103,22 +122,37 @@ void main() {
     expect(row.read<String>('category'), 'My books');
     expect(row.read<String>('unit'), 'chapters');
     expect(await rowCount(db, 'habits'), 1);
-    expect(tester.widget<ElevatedButton>(find.widgetWithText(ElevatedButton, 'Create habit')).onPressed, isNull);
+    expect(
+      tester
+          .widget<ElevatedButton>(
+            find.widgetWithText(ElevatedButton, 'Create habit'),
+          )
+          .onPressed,
+      isNull,
+    );
   });
 
-  testWidgets('creation from More returns to Today only after success', (tester) async {
+  testWidgets('creation from More returns to Today only after success', (
+    tester,
+  ) async {
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        databaseProvider.overrideWithValue(db),
-        appClockProvider.overrideWithValue(FixedClock()),
-        databaseInitializationProvider.overrideWith((ref) async {}),
-        secureKeyValueStoreProvider.overrideWithValue(InMemorySecureKeyValueStore()),
-        localNotificationGatewayProvider.overrideWithValue(InMemoryNotificationGateway()),
-      ],
-      child: const HibiApp(),
-    ));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          appClockProvider.overrideWithValue(FixedClock()),
+          databaseInitializationProvider.overrideWith((ref) async {}),
+          secureKeyValueStoreProvider.overrideWithValue(
+            InMemorySecureKeyValueStore(),
+          ),
+          localNotificationGatewayProvider.overrideWithValue(
+            InMemoryNotificationGateway(),
+          ),
+        ],
+        child: const HibiApp(),
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('More'));
     await tester.pumpAndSettle();
@@ -134,16 +168,23 @@ void main() {
     expect(await rowCount(db, 'habits'), 1);
   });
 
-  testWidgets('storage errors keep the builder open and allow retry', (tester) async {
+  testWidgets('storage errors keep the builder open and allow retry', (
+    tester,
+  ) async {
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
     await pumpBuilder(tester, db);
     await rowCount(db, 'habits');
-    await db.customStatement("CREATE TRIGGER reject_habit BEFORE INSERT ON habits BEGIN SELECT RAISE(ABORT, 'failed'); END");
+    await db.customStatement(
+      "CREATE TRIGGER reject_habit BEFORE INSERT ON habits BEGIN SELECT RAISE(ABORT, 'failed'); END",
+    );
     await enterField(tester, 'Name', 'Read');
     await createHabit(tester);
     expect(find.text('Habit Builder'), findsOneWidget);
-    expect(find.text('Could not create habit. Please try again.'), findsOneWidget);
+    expect(
+      find.text('Could not create habit. Please try again.'),
+      findsOneWidget,
+    );
     expect(await rowCount(db, 'habits'), 0);
     await db.customStatement('DROP TRIGGER reject_habit');
     await createHabit(tester);

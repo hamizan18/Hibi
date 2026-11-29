@@ -29,6 +29,22 @@ For Android process-restart persistence verification, use a separate test applic
 
 The isolated Android 16 probe generated PDFs using `ExportService` and the bundled font; independent PyMuPDF extraction and host-side visual inspection passed for the fixture described in PROGRESS.md. The five-tab Android integration test also passed in the isolated app with injected gateways. These results do not establish on-device biometric or notification delivery behavior.
 
+## Milestone 8 legacy import acceptance (not yet run)
+
+- Use synthetic source fixtures with duplicated dates, owner-corrected dates, completed/failed/recovered statuses, explicit quantities, blank values and zero amounts. Preview each interpretation and require explicit mapping and conflict resolution; missing data stays unknown.
+- Verify provenance distinguishes the import instant from unknown historical activity times. Exercise all supported habit types, next-day recovery and applicable historical versions without inventing occurrences, targets or timestamps.
+- Against isolated databases, reject a stale preview after target configuration or data changes; cancellation and injected failures leave source, finance, audit, XP and achievement rows unchanged. Repeating a confirmed import must not duplicate records or rewards.
+- Verify encrypted pre-import backup and restore, foreign keys, history/score/streak and reward reconciliation, private-by-default display/export and permanent deletion of imported private data and provenance.
+- On Android, first use a separate application ID and storage for end-to-end verification. Before any owner-device write, verify the actual target state and show a fresh, exact preview for explicit confirmation.
+
+Host coverage now includes source parsing and review, explicit mapping, schema v18/v19 migrations and backups, target freshness and normalized previews. Synthetic end-to-end writer tests cover exact date-only habit and finance records, recorded zero versus missing, receipts and repeat rejection, a stale preview, confirmation mismatch, platform error, existing-reminder refusal, encrypted backup and rollback after a write failure. A widget test exercises separate no-backup confirmation before replacement. These are isolated host tests, not proof of Android migration, notification state or owner-device import.
+
+On Android, an isolated application ID passed two synthetic tests, then an expanded run covering checklist and recovery also passed two tests, including empty-notification preflight and v17-to-v19 migration of a setting. The later guarded `integration_test/legacy_android_test.dart` adds a representative native event migration but has not run because Android refused installation. The isolated app and project copy must never share the owner's application ID or storage. Tests do not prove notification cancellation, interrupted replacement recovery, or the owner's actual migration/import.
+
+An isolated full-wipe regression covers foreign-key-dependent rows, rollback when an enclosing transaction fails, and conservative rejection of cyclic foreign-key schemas. This is not an import-replacement test and must not be run against the owner's data.
+
+Synthetic zero-money coverage verifies that explicit zero is stored separately from transactions, survives encrypted backup/restore, leaves wallet balance unchanged, appears in Finance, invalidates an earlier target snapshot and is removed by full wipe. Human-readable exports omit these notes. Android and owner-device import coverage remain outstanding.
+
 
 ## Milestone 2 validation gaps
 

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hibi/core/database/app_database.dart';
+import 'package:hibi/core/security/privacy_deletion_service.dart';
 import 'package:hibi/core/services/app_clock.dart';
 import 'package:hibi/features/data_management/data/backup_restore_service.dart';
 import 'package:hibi/features/data_management/data/export_service.dart';
@@ -29,9 +30,140 @@ class _Clock implements AppClock {
   DateTime now() => current;
 }
 
+class _V17Database extends AppDatabase {
+  _V17Database(super.executor);
+
+  @override
+  int get schemaVersion => 17;
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   group('BackupRestoreService & ExportService', () {
+    test('v17 backup restores native timestamps and v18 rejects missing provenance', () async {
+      final dir = await Directory.systemTemp.createTemp(
+        'hibi_provenance_backup_',
+      );
+      addTearDown(() => dir.delete(recursive: true));
+      final file = File(p.join(dir.path, 'legacy.sqlite'));
+      final original = AppDatabase(NativeDatabase(file));
+      await original.customStatement("INSERT INTO habits VALUES ('h', 1)");
+      await original.customStatement(
+        "INSERT INTO habit_versions VALUES ('v', 'h', 'Example', '2020-01-01', NULL, 1, 1)",
+      );
+      await original.customStatement(
+        "INSERT INTO habit_counter_targets VALUES ('v', 5, 'items')",
+      );
+      await original.customStatement(
+        "INSERT INTO habit_occurrences VALUES ('o', 'h', 'v', '2020-01-01', 5, 'items')",
+      );
+      await original.customStatement(
+        "INSERT INTO habit_counter_events VALUES ('e', 'o', 1, 123, 0)",
+      );
+      await original.close();
+      final raw = sqlite.sqlite3.open(file.path);
+      dropV18Schema(raw);
+      raw.execute('PRAGMA user_version = 17');
+      raw.close();
+
+      final clock = _Clock(DateTime.utc(2026, 1, 1));
+      final legacy = _V17Database(NativeDatabase(file));
+      final legacyBackup = await BackupRestoreService(legacy, clock)
+          .createEncryptedBackup(
+            passphrase: 'example-passphrase',
+            recordHistory: false,
+          );
+      await legacy.close();
+
+      final target = AppDatabase(NativeDatabase.memory());
+      addTearDown(target.close);
+      final service = BackupRestoreService(target, clock);
+      await service.restoreFromBackup(
+        encryptedEnvelope: legacyBackup,
+        passphrase: 'example-passphrase',
+        confirmFullReplace: true,
+      );
+      final row = await target
+          .customSelect(
+            "SELECT occurred_at_utc_us, is_imported_date_only FROM habit_counter_events WHERE id = 'e'",
+          )
+          .getSingle();
+      expect(row.read<int>('occurred_at_utc_us'), 123);
+      expect(row.read<int>('is_imported_date_only'), 0);
+
+      // A malformed v18 backup must not be interpreted as native data.
+      final malformedRaw = sqlite.sqlite3.open(file.path);
+      malformedRaw.execute(
+        'CREATE TABLE legacy_zero_money_observations (id TEXT)',
+      );
+      malformedRaw.execute('PRAGMA user_version = 18');
+      malformedRaw.close();
+      final malformed = AppDatabase(NativeDatabase(file));
+      final malformedBackup = await BackupRestoreService(malformed, clock)
+          .createEncryptedBackup(
+            passphrase: 'example-passphrase',
+            recordHistory: false,
+          );
+      await malformed.close();
+      await expectLater(
+        service.restoreFromBackup(
+          encryptedEnvelope: malformedBackup,
+          passphrase: 'example-passphrase',
+          confirmFullReplace: true,
+        ),
+        throwsFormatException,
+      );
+      expect(
+        (await target
+                .customSelect("SELECT count(*) AS n FROM habit_counter_events")
+                .getSingle())
+            .read<int>('n'),
+        1,
+      );
+      await target.customStatement(
+        "INSERT INTO habit_counter_events VALUES ('imported', 'o', 1, 456, 1)",
+      );
+      await target.customStatement(
+        "INSERT INTO habit_counter_event_audit VALUES ('imported', 'o', 1, 456, 1)",
+      );
+      final currentBackup = await service.createEncryptedBackup(
+        passphrase: 'example-passphrase',
+        recordHistory: false,
+      );
+      final restored = AppDatabase(NativeDatabase.memory());
+      addTearDown(restored.close);
+      await BackupRestoreService(restored, clock).restoreFromBackup(
+        encryptedEnvelope: currentBackup,
+        passphrase: 'example-passphrase',
+        confirmFullReplace: true,
+      );
+      final imported = await restored
+          .customSelect(
+            "SELECT occurred_at_utc_us, is_imported_date_only FROM habit_counter_events WHERE id = 'imported'",
+          )
+          .getSingle();
+      expect(imported.read<int>('occurred_at_utc_us'), 456);
+      expect(imported.read<int>('is_imported_date_only'), 1);
+      await PrivacyDeletionService(restored, clock).permanentlyDeleteHabit(
+        habitId: 'h',
+        confirmationPhrase: PrivacyDeletionService.confirmDeleteHabitPhrase,
+      );
+      expect(
+        await restored.customSelect('SELECT * FROM habit_counter_events').get(),
+        isEmpty,
+      );
+      expect(
+        await restored
+            .customSelect('SELECT * FROM habit_counter_event_audit')
+            .get(),
+        isEmpty,
+      );
+      expect(
+        await restored.customSelect('PRAGMA foreign_key_check').get(),
+        isEmpty,
+      );
+    });
+
     test('encrypted backup round-trips cleanly, rejects tampered/wrong-passphrase backups without harming existing data, and excludes private records from default JSON/CSV/PDF exports', () async {
       final db = AppDatabase(NativeDatabase.memory());
       addTearDown(db.close);
@@ -141,7 +273,7 @@ void main() {
         encryptedEnvelope: envelope,
         passphrase: 'hibi-secret-pass-2026',
       );
-      expect(preview.schemaVersion, 17);
+      expect(preview.schemaVersion, 19);
       expect(preview.tableRowCounts['habits'], 2);
       expect(preview.tableRowCounts['journal_entries'], 2);
 
@@ -186,7 +318,7 @@ void main() {
         passphrase: 'hibi-secret-pass-2026',
         confirmFullReplace: true,
       );
-      expect(outcome.restoredSchemaVersion, 17);
+      expect(outcome.restoredSchemaVersion, 19);
       expect(outcome.restoredTotalRows, greaterThan(5));
 
       final restoredWallets = await FinanceService(
@@ -233,7 +365,7 @@ void main() {
         final vRow = await upgraded
             .customSelect('PRAGMA user_version')
             .getSingle();
-        expect(vRow.read<int>('user_version'), 17);
+        expect(vRow.read<int>('user_version'), 19);
 
         final snap = await GamificationService(upgraded, clock).readSnapshot();
         expect(snap.attributes.single.attribute.name, 'Consistency');

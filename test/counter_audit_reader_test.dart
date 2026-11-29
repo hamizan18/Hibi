@@ -6,6 +6,7 @@ import 'package:hibi/core/database/app_database.dart';
 import 'package:hibi/core/services/app_clock.dart';
 import 'package:hibi/features/habits/data/counter_audit_reader.dart';
 import 'package:hibi/features/habits/data/counter_habit_writer.dart';
+import 'package:hibi/features/habits/data/counter_recovery_store.dart';
 import 'package:hibi/features/habits/data/counter_resolution.dart';
 import 'package:hibi/features/habits/data/counter_today_action_service.dart';
 import 'package:hibi/features/habits/data/habit_lifecycle.dart';
@@ -22,6 +23,53 @@ class MutableClock implements AppClock {
 }
 
 void main() {
+  test(
+    'date-only counter records expose recording time and provenance',
+    () async {
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      await db.customStatement("INSERT INTO habits VALUES ('h', 1)");
+      await db.customStatement(
+        "INSERT INTO habit_versions VALUES ('v', 'h', 'Example', '2020-01-01', NULL, 1, 1)",
+      );
+      await db.customStatement(
+        "INSERT INTO habit_counter_targets VALUES ('v', 5, 'items')",
+      );
+      await db.customStatement(
+        "INSERT INTO habit_occurrences VALUES ('o', 'h', 'v', '2020-01-01', 5, 'items')",
+      );
+      await db.customStatement(
+        "INSERT INTO habit_counter_events VALUES ('e', 'o', 1, 123, 1)",
+      );
+      await db.customStatement(
+        "INSERT INTO habit_counter_event_audit VALUES ('e', 'o', 1, 123, 1)",
+      );
+      await db.customStatement(
+        "INSERT INTO habit_counter_resolutions VALUES ('r', 'o', 'failed', NULL, 5, 1, 123, 1)",
+      );
+      await db.customStatement(
+        "INSERT INTO habit_counter_recoveries VALUES ('rec', 'o', '2020-01-02', 1, 5, 1, 3, NULL, 123, 1)",
+      );
+      final trail = await CounterAuditReader(db).readForHabit('h');
+      final event = trail.eventAudits.single;
+      final resolution = trail.resolutionAudits.single.resolution;
+      final recovery = trail.recoveryAudits.single.recovery;
+      final recorded = DateTime.fromMicrosecondsSinceEpoch(123, isUtc: true);
+      expect(event.isImportedDateOnly, isTrue);
+      expect(event.recordedAtUtc, recorded);
+      expect(resolution.isImportedDateOnly, isTrue);
+      expect(resolution.recordedAtUtc, recorded);
+      expect(recovery.isImportedDateOnly, isTrue);
+      expect(recovery.recordedAtUtc, recorded);
+      final direct = await CounterResolutionReader(db).find('o');
+      expect(direct!.isImportedDateOnly, isTrue);
+      final recoveries = await CounterRecoveryReader(db).findForOccurrence('o');
+      expect(recoveries.single.isImportedDateOnly, isTrue);
+      expect(recoveries.single.recordedAtUtc, recorded);
+      expect(direct.recordedAtUtc, recorded);
+    },
+  );
+
   test('reads version, lifecycle, event, resolution and recovery audits and persists across disk database reopen', () async {
     final dir = await Directory.systemTemp.createTemp('hibi_counter_audit_');
     addTearDown(() => dir.delete(recursive: true));
@@ -84,7 +132,7 @@ void main() {
 
     // Insert a legacy raw event without an audit row to verify no audit is fabricated
     await first.customStatement(
-      "INSERT INTO habit_counter_events VALUES ('legacy_event', 'o_26', 1, 5)",
+      "INSERT INTO habit_counter_events (id, occurrence_id, quantity, occurred_at_utc_us) VALUES ('legacy_event', 'o_26', 1, 5)",
     );
     await first.close();
 

@@ -60,6 +60,7 @@ class UnifiedHabitDayEvaluation {
     this.checklistCounts,
     this.scoringUnavailable = false,
     this.normalizedScore,
+    this.hasExplicitZero = false,
   }) : partialRatio = partialRatio.clamp(0.0, 1.0);
 
   final String habitId;
@@ -79,6 +80,7 @@ class UnifiedHabitDayEvaluation {
   final double partialRatio;
   final String summaryText;
   final bool hasOccurrence;
+  final bool hasExplicitZero;
   final ChecklistCoverageCounts? checklistCounts;
   final bool scoringUnavailable;
   final double? normalizedScore;
@@ -95,8 +97,9 @@ class UnifiedHabitDayEvaluation {
       status == HabitAnalyticsStatus.recovered ||
       status == HabitAnalyticsStatus.excused;
 
-  /// Whether an applicable date has a recorded outcome (non-pending).
+  /// Whether an applicable date has a recorded outcome or explicit zero.
   bool get isRecordedApplicable =>
+      (status == HabitAnalyticsStatus.pending && hasExplicitZero) ||
       status == HabitAnalyticsStatus.partial ||
       status == HabitAnalyticsStatus.completed ||
       status == HabitAnalyticsStatus.failed ||
@@ -267,7 +270,8 @@ class DailyWeightedScoreCalculator {
       applicableHabitCount += 1;
       if (eval.status == HabitAnalyticsStatus.pending) {
         pendingApplicableCount += 1;
-      } else {
+      }
+      if (eval.isRecordedApplicable) {
         recordedApplicableCount += 1;
       }
       if (eval.status == HabitAnalyticsStatus.excused) {
@@ -290,6 +294,8 @@ class DailyWeightedScoreCalculator {
         eligibleWeightSum += weight;
       } else if (eval.includeInScore &&
           eval.scoringUnavailable &&
+          (eval.status != HabitAnalyticsStatus.pending ||
+              eval.hasExplicitZero) &&
           eval.isRecordedApplicable &&
           eval.status != HabitAnalyticsStatus.excused) {
         unavailableRecordedScoreCount += 1;
@@ -818,9 +824,8 @@ class AnalyticsPeriodReportCalculator {
         app += 1;
         if (e.status == HabitAnalyticsStatus.pending) {
           pend += 1;
-        } else {
-          rec += 1;
         }
+        if (e.isRecordedApplicable) rec += 1;
         final mult = e.scoreMultiplier;
         if (mult != null) {
           num += e.priorityWeight * mult;
@@ -851,11 +856,13 @@ class AnalyticsPeriodReportCalculator {
       var fail = 0;
       var pend = 0;
       var exc = 0;
+      var recorded = 0;
       var num = 0.0;
       var den = 0;
       for (final e in list) {
         if (!e.isApplicable) continue;
         app += 1;
+        if (e.isRecordedApplicable) recorded += 1;
         switch (e.status) {
           case HabitAnalyticsStatus.completed:
             comp += 1;
@@ -880,7 +887,6 @@ class AnalyticsPeriodReportCalculator {
           den += e.priorityWeight;
         }
       }
-      final recorded = comp + recov + part + fail + exc;
       habitSummaries.add(
         HabitPeriodSummaryRow(
           habitId: id,

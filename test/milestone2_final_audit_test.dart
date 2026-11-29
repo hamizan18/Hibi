@@ -107,7 +107,7 @@ void main() {
       expect(
         (await migrated.customSelect('PRAGMA user_version').getSingle())
             .read<int>('user_version'),
-        17,
+        19,
       );
       expect(
         (await migrated.customSelect('PRAGMA foreign_keys').getSingle())
@@ -243,11 +243,22 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
-      expect(find.textContaining('100% (partial score)'), findsOneWidget);
-      expect(find.textContaining('intensity: high'), findsOneWidget);
+      final cell = find.byKey(const Key('heatmap-cell-2026-11-26'));
+      expect(
+        find.descendant(of: cell, matching: find.text('100%')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: cell, matching: find.text('(partial score)')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: cell, matching: find.text('High')),
+        findsOneWidget,
+      );
       expect(
         find.bySemanticsLabel(
-          RegExp(r'2026-11-26, score 100% \(partial score\), intensity high'),
+          RegExp(r'2026-11-26, score 100% \(partial score\), intensity High'),
         ),
         findsOneWidget,
       );
