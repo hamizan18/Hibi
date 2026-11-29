@@ -103,134 +103,140 @@ class _LegacySourceReviewScreenState extends State<LegacySourceReviewScreen> {
         false;
     return Scaffold(
       appBar: AppBar(title: const Text('Review legacy source')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          const Text(
-            'Review your note here. This does not check data on your phone, import, or delete anything. Hibi does not save the note from this screen; your keyboard or clipboard may keep a copy.',
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            key: const ValueKey('legacy-source'),
-            controller: _source,
-            onChanged: _sourceChanged,
-            enableSuggestions: false,
-            autocorrect: false,
-            minLines: 5,
-            maxLines: 12,
-            decoration: const InputDecoration(
-              labelText: 'Legacy note source',
-              border: OutlineInputBorder(),
-              alignLabelWithHint: true,
+      body: SafeArea(
+        top: false,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+          children: [
+            const Text(
+              'Review your note here. This does not check data on your phone, import, or delete anything. Hibi does not save the note from this screen; your keyboard or clipboard may keep a copy.',
             ),
-          ),
-          const SizedBox(height: 12),
-          ElevatedButton(
-            onPressed: () => setState(() {
-              _parsed = const LegacyNoteParser().parse(_source.text);
-              _dates.clear();
-              _amounts.clear();
-              _acknowledged.clear();
-            }),
-            child: const Text('Review source'),
-          ),
-          if (review != null) ...[
             const SizedBox(height: 16),
-            Text(
-              !hasRecords
-                  ? 'Add a dated entry to review.'
-                  : review.isResolved &&
-                        invalidDates.isEmpty &&
-                        invalidAmounts.isEmpty
-                  ? 'Source review resolved. No target data has been previewed or imported.'
-                  : 'Source review has unresolved issues.',
+            TextField(
+              key: const ValueKey('legacy-source'),
+              controller: _source,
+              onChanged: _sourceChanged,
+              enableSuggestions: false,
+              autocorrect: false,
+              minLines: 5,
+              maxLines: 12,
+              decoration: const InputDecoration(
+                labelText: 'Legacy note source',
+                border: OutlineInputBorder(),
+                alignLabelWithHint: true,
+              ),
             ),
-            for (final line in parsed!.lines) ...[
-              const Divider(),
-              SelectableText('Line ${line.lineNumber}: ${line.sourceLine}'),
-              for (final issue in review.issues.where(
-                (issue) => issue.lineNumber == line.lineNumber,
-              ))
-                Text('Line ${issue.lineNumber}: ${_issue(issue.kind)}'),
-              if (line is LegacyHeading) ...[
-                TextFormField(
-                  key: ValueKey('date-${line.lineNumber}'),
-                  initialValue: _dates[line.lineNumber] ?? '',
-                  decoration: InputDecoration(
-                    labelText:
-                        'Change date for line ${line.lineNumber} (optional)',
-                    hintText: 'YYYY-MM-DD',
-                    errorText: invalidDates.contains(line.lineNumber)
-                        ? 'Enter a valid date as YYYY-MM-DD'
-                        : null,
-                  ),
-                  onChanged: (value) => setState(() {
-                    _dates[line.lineNumber] = value;
-                    _acknowledged.remove(line.lineNumber);
-                  }),
-                ),
-                if (line.weekday != null &&
-                    (_acknowledged.contains(line.lineNumber) ||
-                        review.issues.any(
-                          (issue) =>
-                              issue.lineNumber == line.lineNumber &&
-                              issue.kind ==
-                                  LegacyReviewIssueKind.weekdayMismatch,
-                        )))
-                  CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(
-                      'Acknowledge weekday mismatch for line ${line.lineNumber}',
+            const SizedBox(height: 12),
+            ElevatedButton(
+              onPressed: () => setState(() {
+                _parsed = const LegacyNoteParser().parse(_source.text);
+                _dates.clear();
+                _amounts.clear();
+                _acknowledged.clear();
+              }),
+              child: const Text('Review source'),
+            ),
+            if (review != null) ...[
+              const SizedBox(height: 16),
+              Text(
+                !hasRecords
+                    ? 'Add a dated entry to review.'
+                    : review.isResolved &&
+                          invalidDates.isEmpty &&
+                          invalidAmounts.isEmpty
+                    ? 'Source review resolved. No target data has been previewed or imported.'
+                    : 'Source review has unresolved issues.',
+              ),
+              for (final line in parsed!.lines) ...[
+                const Divider(),
+                SelectableText('Line ${line.lineNumber}: ${line.sourceLine}'),
+                for (final issue in review.issues.where(
+                  (issue) => issue.lineNumber == line.lineNumber,
+                ))
+                  Text('Line ${issue.lineNumber}: ${_issue(issue.kind)}'),
+                if (line is LegacyHeading) ...[
+                  TextFormField(
+                    key: ValueKey('date-${line.lineNumber}'),
+                    initialValue: _dates[line.lineNumber] ?? '',
+                    decoration: InputDecoration(
+                      labelText:
+                          'Change date for line ${line.lineNumber} (optional)',
+                      hintText: 'YYYY-MM-DD',
+                      errorText: invalidDates.contains(line.lineNumber)
+                          ? 'Enter a valid date as YYYY-MM-DD'
+                          : null,
                     ),
-                    value: _acknowledged.contains(line.lineNumber),
                     onChanged: (value) => setState(() {
-                      if (value == true) {
-                        _acknowledged.add(line.lineNumber);
-                      } else {
-                        _acknowledged.remove(line.lineNumber);
-                      }
+                      _dates[line.lineNumber] = value;
+                      _acknowledged.remove(line.lineNumber);
                     }),
                   ),
-              ],
-              if (line is LegacyMoneyLine)
-                TextFormField(
-                  key: ValueKey('amount-${line.lineNumber}'),
-                  initialValue: _amounts[line.lineNumber] ?? '',
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(
-                    labelText: 'Set rupiah amount for line ${line.lineNumber}',
-                    errorText: invalidAmounts.contains(line.lineNumber)
-                        ? 'Enter a nonnegative whole number'
-                        : null,
-                  ),
-                  onChanged: (value) =>
-                      setState(() => _amounts[line.lineNumber] = value),
-                ),
-            ],
-            if (hasRecords &&
-                review.isResolved &&
-                invalidDates.isEmpty &&
-                invalidAmounts.isEmpty)
-              ElevatedButton(
-                onPressed: () {
-                  final decisions = LegacySourceDecisions(
-                    headingDates: dates,
-                    moneyAmounts: amounts,
-                    acknowledgedWeekdayMismatches: _acknowledged,
-                  );
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => LegacyImportMappingScreen(
-                        review: review,
-                        sourceDecisions: decisions,
+                  if (line.weekday != null &&
+                      (_acknowledged.contains(line.lineNumber) ||
+                          review.issues.any(
+                            (issue) =>
+                                issue.lineNumber == line.lineNumber &&
+                                issue.kind ==
+                                    LegacyReviewIssueKind.weekdayMismatch,
+                          )))
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        'Acknowledge weekday mismatch for line ${line.lineNumber}',
                       ),
+                      value: _acknowledged.contains(line.lineNumber),
+                      onChanged: (value) => setState(() {
+                        if (value == true) {
+                          _acknowledged.add(line.lineNumber);
+                        } else {
+                          _acknowledged.remove(line.lineNumber);
+                        }
+                      }),
                     ),
-                  );
-                },
-                child: const Text('Review mapping'),
-              ),
+                ],
+                if (line is LegacyMoneyLine)
+                  TextFormField(
+                    key: ValueKey('amount-${line.lineNumber}'),
+                    initialValue: _amounts[line.lineNumber] ?? '',
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      labelText:
+                          'Set rupiah amount for line ${line.lineNumber}',
+                      errorText: invalidAmounts.contains(line.lineNumber)
+                          ? 'Enter a nonnegative whole number'
+                          : null,
+                    ),
+                    onChanged: (value) =>
+                        setState(() => _amounts[line.lineNumber] = value),
+                  ),
+              ],
+              if (hasRecords &&
+                  review.isResolved &&
+                  invalidDates.isEmpty &&
+                  invalidAmounts.isEmpty) ...[
+                const SizedBox(height: 12),
+                ElevatedButton(
+                  onPressed: () {
+                    final decisions = LegacySourceDecisions(
+                      headingDates: dates,
+                      moneyAmounts: amounts,
+                      acknowledgedWeekdayMismatches: _acknowledged,
+                    );
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => LegacyImportMappingScreen(
+                          review: review,
+                          sourceDecisions: decisions,
+                        ),
+                      ),
+                    );
+                  },
+                  child: const Text('Review mapping'),
+                ),
+              ],
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

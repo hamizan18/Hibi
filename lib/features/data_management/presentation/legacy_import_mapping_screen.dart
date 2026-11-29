@@ -98,6 +98,7 @@ class _LegacyImportMappingScreenState
     String label, {
     String? hint,
     bool numeric = false,
+    bool signed = false,
     int lines = 1,
   }) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 6),
@@ -105,7 +106,9 @@ class _LegacyImportMappingScreenState
       key: ValueKey(key),
       initialValue: _text[key] ?? '',
       enabled: !_busy,
-      keyboardType: numeric ? TextInputType.number : TextInputType.text,
+      keyboardType: numeric
+          ? TextInputType.numberWithOptions(signed: signed)
+          : TextInputType.text,
       minLines: lines,
       maxLines: lines,
       decoration: InputDecoration(
@@ -358,125 +361,136 @@ class _LegacyImportMappingScreenState
     final kinds = _moneyLines.map((e) => e.kind).toSet();
     return Scaffold(
       appBar: AppBar(title: const Text('Review old records')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          const Text(
-            'Choose each meaning yourself. Blank source markers remain missing; zero is an observation. Dates have no activity time. Nothing is imported by previewing.',
-          ),
-          if (symbols.isNotEmpty)
-            _check(
-              'I confirm the source marker meanings: success, failure, recovered, blank and numbers',
-              _markers,
-              (v) => _markers = v,
+      body: SafeArea(
+        top: false,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+          children: [
+            const Text(
+              'Choose each meaning yourself. Blank source markers remain missing; zero is an observation. Dates have no activity time. Nothing is imported by previewing.',
             ),
-          for (final symbol in symbols) ..._habitWidgets(symbol),
-          for (final kind in kinds)
-            DropdownButtonFormField<LegacyMoneyKind>(
-              isExpanded: true,
-              initialValue: _money[kind],
-              decoration: InputDecoration(
-                labelText:
-                    'Money source label: ${_moneyLines.where((e) => e.kind == kind).map((e) => e.label).toSet().join(', ')}',
+            if (symbols.isNotEmpty)
+              _check(
+                'I confirm the source marker meanings: success, failure, recovered, blank and numbers',
+                _markers,
+                (v) => _markers = v,
               ),
+            for (final symbol in symbols) ..._habitWidgets(symbol),
+            for (final kind in kinds)
+              DropdownButtonFormField<LegacyMoneyKind>(
+                isExpanded: true,
+                initialValue: _money[kind],
+                decoration: InputDecoration(
+                  labelText:
+                      'Money source label: ${_moneyLines.where((e) => e.kind == kind).map((e) => e.label).toSet().join(', ')}',
+                ),
+                items: const [
+                  DropdownMenuItem(
+                    value: LegacyMoneyKind.income,
+                    child: Text('Income'),
+                  ),
+                  DropdownMenuItem(
+                    value: LegacyMoneyKind.expense,
+                    child: Text('Expense'),
+                  ),
+                ],
+                onChanged: _busy
+                    ? null
+                    : (v) => _changed(() {
+                        if (v != null) _money[kind] = v;
+                      }),
+              ),
+            if (kinds.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              _field('wallet-name', 'New wallet name'),
+              _field('wallet-date', 'Wallet opening date', hint: 'YYYY-MM-DD'),
+              _field(
+                'wallet-balance',
+                'Opening balance (IDR)',
+                numeric: true,
+                signed: true,
+              ),
+              if (widget.review.lines.any(
+                (e) =>
+                    e.source is LegacyMoneyLine &&
+                    (e.amount ?? BigInt.zero) > BigInt.zero &&
+                    _money[(e.source as LegacyMoneyLine).kind] ==
+                        LegacyMoneyKind.income,
+              ))
+                _field('income-category', 'Category for positive income'),
+              if (widget.review.lines.any(
+                (e) =>
+                    e.source is LegacyMoneyLine &&
+                    (e.amount ?? BigInt.zero) > BigInt.zero &&
+                    _money[(e.source as LegacyMoneyLine).kind] ==
+                        LegacyMoneyKind.expense,
+              ))
+                _field('expense-category', 'Category for positive expense'),
+            ],
+            const SizedBox(height: 16),
+            DropdownButtonFormField<LegacyTargetMode>(
+              isExpanded: true,
+              initialValue: _mode,
+              decoration: const InputDecoration(labelText: 'Existing data'),
               items: const [
                 DropdownMenuItem(
-                  value: LegacyMoneyKind.income,
-                  child: Text('Income'),
+                  value: LegacyTargetMode.preserve,
+                  child: Text('Keep data'),
                 ),
                 DropdownMenuItem(
-                  value: LegacyMoneyKind.expense,
-                  child: Text('Expense'),
+                  value: LegacyTargetMode.replace,
+                  child: Text('Replace all'),
                 ),
               ],
               onChanged: _busy
                   ? null
                   : (v) => _changed(() {
-                      if (v != null) _money[kind] = v;
+                      _mode = v!;
+                      if (_mode == LegacyTargetMode.preserve) {
+                        _backup = LegacyBackupChoice.encryptedBackup;
+                      }
                     }),
             ),
-          if (kinds.isNotEmpty) ...[
-            _field('wallet-name', 'New wallet name'),
-            _field('wallet-date', 'Wallet opening date', hint: 'YYYY-MM-DD'),
-            _field('wallet-balance', 'Opening balance (IDR)', numeric: true),
-            if (widget.review.lines.any(
-              (e) =>
-                  e.source is LegacyMoneyLine &&
-                  (e.amount ?? BigInt.zero) > BigInt.zero &&
-                  _money[(e.source as LegacyMoneyLine).kind] ==
-                      LegacyMoneyKind.income,
-            ))
-              _field('income-category', 'Category for positive income'),
-            if (widget.review.lines.any(
-              (e) =>
-                  e.source is LegacyMoneyLine &&
-                  (e.amount ?? BigInt.zero) > BigInt.zero &&
-                  _money[(e.source as LegacyMoneyLine).kind] ==
-                      LegacyMoneyKind.expense,
-            ))
-              _field('expense-category', 'Category for positive expense'),
-          ],
-          const SizedBox(height: 16),
-          DropdownButtonFormField<LegacyTargetMode>(
-            isExpanded: true,
-            initialValue: _mode,
-            decoration: const InputDecoration(labelText: 'Existing data'),
-            items: const [
-              DropdownMenuItem(
-                value: LegacyTargetMode.preserve,
-                child: Text('Keep data'),
-              ),
-              DropdownMenuItem(
-                value: LegacyTargetMode.replace,
-                child: Text('Replace all'),
-              ),
-            ],
-            onChanged: _busy
-                ? null
-                : (v) => _changed(() {
-                    _mode = v!;
-                    if (_mode == LegacyTargetMode.preserve) {
-                      _backup = LegacyBackupChoice.encryptedBackup;
-                    }
-                  }),
-          ),
-          if (_mode == LegacyTargetMode.replace) ...[
-            const Text(
-              'Replacing permanently deletes all local user data, including settings and private data.',
-            ),
-            DropdownButtonFormField<LegacyBackupChoice>(
-              isExpanded: true,
-              initialValue: _backup,
-              decoration: const InputDecoration(labelText: 'Backup choice'),
-              items: const [
-                DropdownMenuItem(
-                  value: LegacyBackupChoice.encryptedBackup,
-                  child: Text('Encrypted backup'),
-                ),
-                DropdownMenuItem(
-                  value: LegacyBackupChoice.skipWithExplicitAcknowledgement,
-                  child: Text('No backup'),
-                ),
-              ],
-              onChanged: _busy ? null : (v) => _changed(() => _backup = v!),
-            ),
-            if (_backup == LegacyBackupChoice.skipWithExplicitAcknowledgement)
+            if (_mode == LegacyTargetMode.replace) ...[
+              const SizedBox(height: 8),
               const Text(
-                'Warning: no backup. Deleted data cannot be recovered.',
+                'Replacing permanently deletes all local user data, including settings and private data.',
               ),
-          ] else
-            const Text('Encrypted backup required.'),
-          const SizedBox(height: 16),
-          ElevatedButton(
-            onPressed: _busy ? null : _makePreview,
-            child: const Text('Create read-only preview'),
-          ),
-          if (_error != null)
-            Text(_error!, key: const ValueKey('import-message')),
-          if (_success != null)
-            Text(_success!, key: const ValueKey('import-success')),
-          if (_preview != null) ..._previewWidgets(_preview!),
-        ],
+              const SizedBox(height: 8),
+              DropdownButtonFormField<LegacyBackupChoice>(
+                isExpanded: true,
+                initialValue: _backup,
+                decoration: const InputDecoration(labelText: 'Backup choice'),
+                items: const [
+                  DropdownMenuItem(
+                    value: LegacyBackupChoice.encryptedBackup,
+                    child: Text('Encrypted backup'),
+                  ),
+                  DropdownMenuItem(
+                    value: LegacyBackupChoice.skipWithExplicitAcknowledgement,
+                    child: Text('No backup'),
+                  ),
+                ],
+                onChanged: _busy ? null : (v) => _changed(() => _backup = v!),
+              ),
+              if (_backup == LegacyBackupChoice.skipWithExplicitAcknowledgement)
+                const Text(
+                  'Warning: no backup. Deleted data cannot be recovered.',
+                ),
+            ] else
+              const Text('Encrypted backup required.'),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: _busy ? null : _makePreview,
+              child: const Text('Create read-only preview'),
+            ),
+            if (_error != null)
+              Text(_error!, key: const ValueKey('import-message')),
+            if (_success != null)
+              Text(_success!, key: const ValueKey('import-success')),
+            if (_preview != null) ..._previewWidgets(_preview!),
+          ],
+        ),
       ),
     );
   }
@@ -718,7 +732,8 @@ class _ImportConfirmationDialogState extends State<_ImportConfirmationDialog> {
             onChanged: (_) => setState(() {}),
             decoration: const InputDecoration(labelText: 'Confirmation'),
           ),
-          if (widget.needsBackup)
+          if (widget.needsBackup) ...[
+            const SizedBox(height: 12),
             TextField(
               key: const ValueKey('import-backup-password'),
               controller: _password,
@@ -730,6 +745,7 @@ class _ImportConfirmationDialogState extends State<_ImportConfirmationDialog> {
                 labelText: 'Backup password (at least 8 characters)',
               ),
             ),
+          ],
         ],
       ),
     ),

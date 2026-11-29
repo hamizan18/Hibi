@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hibi/core/database/app_database.dart';
 import 'package:hibi/core/services/app_clock.dart';
@@ -10,6 +12,7 @@ import 'package:hibi/features/data_management/data/legacy_target_preview.dart';
 import 'package:hibi/features/data_management/domain/legacy_interpretation.dart';
 import 'package:hibi/features/data_management/domain/legacy_note_parser.dart';
 import 'package:hibi/features/data_management/domain/legacy_source_review.dart';
+import 'package:hibi/features/data_management/presentation/legacy_source_review_screen.dart';
 import 'package:hibi/features/habits/data/unified_habit_history_reader.dart';
 import 'package:hibi/features/habits/domain/habit_analytics.dart';
 import 'package:hibi/features/habits/domain/habit_metadata.dart';
@@ -203,7 +206,7 @@ R [ ⭕ ]''');
     final old = sqlite.sqlite3.open(file.path);
     dropV18Schema(old);
     old.execute('PRAGMA user_version = 17');
-    old.dispose();
+    old.close();
     db = AppDatabase(NativeDatabase(file));
     expect(await db.getSetting('synthetic'), 'preserved');
     final event = await db
@@ -220,5 +223,110 @@ R [ ⭕ ]''');
     expect(foreignKeys, isEmpty);
     await db.close();
     await file.delete();
+  });
+
+  testWidgets('Android UI flow reviews, maps, previews and confirms import', (
+    tester,
+  ) async {
+    await _requireIsolatedApplication();
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    await db.setSetting('synthetic-ui', 'replace via UI');
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          appClockProvider.overrideWithValue(_Clock()),
+        ],
+        child: const MaterialApp(home: LegacySourceReviewScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('legacy-source')),
+      '2025-01-02\nincome: 0',
+    );
+    await tester.tap(find.text('Review source'));
+    await tester.pumpAndSettle();
+    final reviewMapping = find.text('Review mapping');
+    await tester.scrollUntilVisible(
+      reviewMapping,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(reviewMapping);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.textContaining('Money source label:'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Income').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('wallet-name')),
+      'Android UI Wallet',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('wallet-date')),
+      '2025-01-01',
+    );
+    await tester.enterText(find.byKey(const ValueKey('wallet-balance')), '0');
+
+    final existingData = find.text('Keep data');
+    await tester.scrollUntilVisible(
+      existingData,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(existingData);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Replace all').last);
+    await tester.pumpAndSettle();
+
+    final backupChoice = find.text('Encrypted backup');
+    await tester.scrollUntilVisible(
+      backupChoice,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(backupChoice);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('No backup').last);
+    await tester.pumpAndSettle();
+
+    final previewButton = find.text('Create read-only preview');
+    await tester.scrollUntilVisible(
+      previewButton,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(previewButton);
+    await tester.pumpAndSettle();
+
+    final continueButton = find.byKey(const ValueKey('continue-import'));
+    await tester.scrollUntilVisible(
+      continueButton,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(continueButton);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Final confirmation'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('import-confirmation')),
+      LegacyImportExecutor.confirmReplaceWithoutBackup,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('confirm-import')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('import-success')), findsOneWidget);
+    expect(await db.getSetting('synthetic-ui'), isNull);
+    final zeroMoney = await db
+        .customSelect(
+          'SELECT COUNT(*) AS n FROM legacy_zero_money_observations',
+        )
+        .getSingle();
+    expect(zeroMoney.read<int>('n'), 1);
   });
 }

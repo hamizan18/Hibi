@@ -298,4 +298,54 @@ void main() {
     await reveal(tester, find.text('Create read-only preview'));
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'mapping respects bottom system inset and signed wallet balance',
+    (tester) async {
+      final decisions = LegacySourceDecisions();
+      final review = const LegacySourceReviewer().review(
+        const LegacyNoteParser().parse('2025-01-02\nincome: 0'),
+        decisions,
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+            appClockProvider.overrideWithValue(_Clock()),
+          ],
+          child: MaterialApp(
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                padding: const EdgeInsets.only(bottom: 80),
+                viewPadding: const EdgeInsets.only(bottom: 80),
+              ),
+              child: child!,
+            ),
+            home: LegacyImportMappingScreen(
+              review: review,
+              sourceDecisions: decisions,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final balanceField = tester.widget<TextField>(
+        find.descendant(
+          of: find.byKey(const ValueKey('wallet-balance')),
+          matching: find.byType(TextField),
+        ),
+      );
+      expect(
+        balanceField.keyboardType,
+        const TextInputType.numberWithOptions(signed: true),
+      );
+      final button = find.text('Create read-only preview');
+      await reveal(tester, button);
+      final screenHeight = tester.getSize(find.byType(Scaffold)).height;
+      expect(
+        tester.getBottomLeft(button).dy,
+        lessThanOrEqualTo(screenHeight - 80),
+      );
+    },
+  );
 }
